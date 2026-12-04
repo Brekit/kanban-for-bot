@@ -1,4 +1,9 @@
 Copyright (c) 2026 Guilherme Latrova
+Copyright (c) 2026 Brekit (changes in the Kanban for Bot fork)
+
+Kanban for Bot is a modified version of Bot Kanban Board
+(https://github.com/guilatrova/bot-kanban-board). The changes are listed in
+CHANGELOG.md.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

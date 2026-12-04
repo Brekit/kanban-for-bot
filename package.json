@@ -1,24 +1,27 @@
 {
-  "name": "bot-kanban-board",
-  "version": "0.15.3",
+  "name": "kanban-for-bot",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "scripts": {
+    "build": "node scripts/build-editor.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "check": "node scripts/version.mjs && pnpm format:check && pnpm typecheck && pnpm lint && pnpm test"
+    "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm test"
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",
     "@types/node": "22.19.1",
+    "esbuild": "0.25.12",
     "eslint": "9.39.1",
     "happy-dom": "21.0.4",
     "prettier": "3.6.2",
     "typescript": "5.9.3",
     "typescript-eslint": "8.48.0",
     "vitest": "3.2.4"
-  }
+  },
+  "license": "MIT"
 }

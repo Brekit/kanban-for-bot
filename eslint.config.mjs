@@ -14,8 +14,9 @@ export default tseslint.config(
       'max-lines': ['error', { max: 360, skipBlankLines: true, skipComments: true }],
     },
   },
+  { files: ['scripts/*.mjs'], languageOptions: { globals: { process: 'readonly', console: 'readonly' } } },
   {
-    files: ['src/core/*.ts'],
+    files: ['src/core/*.ts', 'ui/*.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: ['node:*', 'orca', 'orca/*', '../worker/*'] }] },
   },
 )

@@ -1,115 +1,133 @@
-export interface SourceState {
-  status: 'stale' | 'fresh' | 'failed'
-  at: number
+// The board's own shapes: what the worker reads from the `orca` CLI, cut down to what one bot's
+// board shows. Field meanings follow Orca's `BotItem` (src/shared/bots/bot-items.ts upstream).
+
+export const openStatuses = ['needs_you', 'in_progress', 'waiting', 'planned'] as const
+export type OpenStatus = (typeof openStatuses)[number]
+export type Status = OpenStatus | 'done' | 'canceled'
+export const isClosed = (status: Status) => status === 'done' || status === 'canceled'
+
+export type ChatKind = 'home' | 'chat' | 'automation'
+export interface Chat {
+  id: string
+  kind: ChatKind
+  title: string
 }
-export type Failure = {
-  status?: number
+
+/** One reply the bot offered with its question (`--option`). */
+export interface Reply {
+  label: string
   detail?: string
-  kind?: 'timeout' | 'network'
-  timeoutSeconds?: number
-  resetAt?: number
-  rateLimited?: boolean
-  ok: false
-  command: string
-  message: string
-  next: string
+  recommended?: boolean
 }
-export type Source<T> = { ok: true; value: T } | Failure
-export const statuses = ['planned', 'needs_you', 'in_progress', 'waiting'] as const
-export type Status = (typeof statuses)[number] | 'done' | 'canceled'
-export const itemLanes = ['waiting', 'needs_you', 'in_progress', 'closed'] as const
-export const isClosed = (status: string) => status === 'done' || status === 'canceled'
-export const itemLane = (status: Status) => (isClosed(status) ? 'closed' : status === 'planned' ? 'waiting' : status)
-export interface Bot {
-  paused?: boolean
-  computer: string
-  id: string
-  name: string
-  warning?: Failure
-  home: string | null
+export interface Decision {
+  question: string
+  replies: Reply[]
+  multi?: boolean
 }
-export interface Workspace {
-  computer: string
-  id: string
-  bot: string
-  name: string
-  repo: string
-  remote: string | null
-  path: string | null
-  branch: string | null
-  home: string | null
-}
-export interface Worker {
-  title: string
-  state: string | null
-  ref: string | null
-  workspace: string | null
-  subject: string | null
-  body: string | null
-}
-export interface Item {
-  computer: string
-  bot: string
-  number: number
-  title: string
-  status: Status
-  snoozedUntil?: number
-  updated: number
-  chat: string | null
-  chatId: string | null
-  description: string | null
-  done: string | null
-  question: string | null
-  options: string[]
-  wait: string | null
-  workers: Worker[]
+export interface Question {
   text: string
+  gist?: string
+  decisions: Decision[]
 }
-export interface Computer {
-  unpaired?: boolean
-  key: string
+
+export type WorkerState = 'working' | 'completed' | 'failed' | 'stopped' | 'unknown' | 'missing'
+export const isLiveWorker = (state: WorkerState) => state === 'working' || state === 'unknown'
+
+/** An agent seen in a workspace (`orca worktree ps`): blocked and waiting both need a person. */
+export interface AgentRow {
+  state: 'working' | 'blocked' | 'waiting' | 'done' | string
+  title: string | null
+  chatId: string | null
+  since: number | null
+}
+
+/** A workspace a worker runs in, and the workspaces it started under it. */
+export interface WorkspaceNode {
+  id: string
   name: string
-  warning?: Failure
-  source: Source<{ closed?: Record<string, 'done' | 'canceled'>; bots: Bot[]; items: Item[]; workspaces: Workspace[] }>
+  branch: string | null
+  agents: AgentRow[]
+  children: WorkspaceNode[]
 }
-export interface IssueRef {
-  repo: string
-  number: number
+
+/** Orchestration facts about a live worker (`orca orchestration worker-show/task-list/gate-list`). */
+export interface Orchestration {
+  taskId: string | null
+  runId: string | null
+  liveness: string | null
+  activity: string | null
+  waitingOnHuman: boolean
+  parent: { id: string; title: string } | null
+  deps: { id: string; title: string; status: string }[]
+  gates: { id: string; question: string }[]
 }
-export interface PullRequest {
-  repo: string
-  number: number
+
+/** A worker the bot dispatched for an item: one per follow-up chain, as Orca's own item view shows. */
+export interface Worker {
+  ref: string
   title: string
-  url: string
-  crossRepository: boolean
-  draft: boolean
-  baseSha?: string
-  sha?: string
-  head: string
-  base: string
-  updated: string
-  additions: number
-  deletions: number
-  files: number
-  mergeable: string
-  checks: string | null
-  closes: IssueRef[]
-  mentions: IssueRef[]
+  state: WorkerState
+  agent: string | null
+  neverStarted: boolean
+  startedAt: number | null
+  settledAt: number | null
+  report: { subject: string; body: string | null } | null
+  reason: string | null
+  pr: { url: string; number: number; state: string } | null
+  progress: string | null
+  workspace: WorkspaceNode | null
+  orchestration: Orchestration | null
 }
-export interface MappedPr extends PullRequest {
-  behind?: string
-  items: Item[]
-  workspaces: Workspace[]
-  how: 'branch' | 'item' | 'issue' | null
+
+export type LinkKind = 'url' | 'file' | 'automation' | 'pr'
+export interface Link {
+  kind: LinkKind
+  ref: string
+  label: string | null
+  active?: boolean
 }
-export interface FileChange {
-  filename: string
-  additions: number
-  deletions: number
-  patch: string | null
-  url: string
+
+export interface Task {
+  number: number
+  uid: string
+  title: string
+  description: string | null
+  doneMeans: string | null
+  status: Status
+  chat: Chat | null
+  madeBy: { botId: string; name: string | null; chatId: string } | null
+  question: Question | null
+  wait: { text: string; at: number | null } | null
+  closeNote: string | null
+  snoozedUntil: number | null
+  lastActivityAt: number
+  createdAt: number
+  closedAt: number | null
+  workers: Worker[]
+  links: Link[]
 }
-export const botKey = (computer: string, bot: string) => JSON.stringify([computer, bot])
-export const itemKey = (item: Pick<Item, 'computer' | 'bot' | 'number'>) =>
-  JSON.stringify([item.computer, item.bot, item.number])
-export const prKey = (pr: IssueRef) => pr.repo + '#' + pr.number
+
+export interface BotRef {
+  id: string
+  name: string
+  /** `local`, or the saved environment id the worker reaches the bot through. */
+  hostKey: string
+  hostLabel: string
+  homePath: string | null
+}
+
+export type ClosedRange = 'today' | 'week' | 'all'
+
+export interface Snapshot {
+  bot: BotRef
+  chats: Chat[]
+  tasks: Task[]
+  /** The bot's own chat sessions in its home, by chat id: a blocked one waits for a person. */
+  chatAgents: AgentRow[]
+  range: ClosedRange
+  /** Closed items the CLI holds beyond the pages read for this range. */
+  closedTruncated: boolean
+  fetchedAt: number
+  warnings: string[]
+  demo?: boolean
+}

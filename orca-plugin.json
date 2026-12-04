@@ -1,70 +1,154 @@
 {
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
   "manifestVersion": 2,
-  "id": "bot-kanban-board",
-  "name": "Bot Kanban Board",
-  "version": "0.15.3",
-  "publisher": "guilatrova",
+  "id": "kanban-for-bot",
+  "name": "Kanban for Bot",
+  "version": "0.2.0",
+  "description": "A kanban of one Orca bot's Items in a tab beside its chats: Orca's statuses, workers as sub-issues, why a task is blocked, and the bot's questions one click away. Read-only. A fork of Bot Kanban Board.",
+  "author": {
+    "name": "Brekit",
+    "url": "https://github.com/Brekit"
+  },
+  "repository": "https://github.com/Brekit/kanban-for-bot",
+  "homepage": "https://github.com/Brekit/kanban-for-bot#readme",
   "license": "MIT",
-  "description": "See every Orca bot's open Items and pull requests on one board, answer what needs you, and merge in one click.",
+  "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "All your bots, one board. Bot Kanban Board showing Needs you, In progress and pull requests ready to merge."
+    "alt": "Kanban for Bot: a bot's tasks in five columns, from Needs you to Closed, beside the bot's chats in Orca."
   },
+  "screenshots": [
+    {
+      "path": "assets/screenshots/board.png",
+      "alt": "A demo bot's board: Needs you, In progress, Waiting, Planned and Closed columns, chat chips, and blocked cards naming what blocks them.",
+      "caption": "One bot's Items in Orca's own columns"
+    },
+    {
+      "path": "assets/screenshots/needs-you.png",
+      "alt": "A Needs you task in the drawer: the question, two decisions with quick replies, the recommended one starred, and Answer in Orca.",
+      "caption": "The bot's question and quick replies, one click from Orca's reply box"
+    },
+    {
+      "path": "assets/screenshots/blocked.png",
+      "alt": "Two blocked cards with sub-issues expanded: an agent, a gate and a dependency block one; a chat permission and a failed worker the other.",
+      "caption": "Why a task is blocked, and its workers as sub-issues"
+    },
+    {
+      "path": "assets/screenshots/sub-issue.png",
+      "alt": "A running worker in the drawer: a Parent link to its task, progress, its workspace tree, dependencies and a pending gate.",
+      "caption": "A worker as a sub-issue, with a link to its parent"
+    },
+    {
+      "path": "assets/screenshots/report.png",
+      "alt": "A finished worker in the drawer, with its Parent link and the report it sent back.",
+      "caption": "A finished worker and its report"
+    },
+    {
+      "path": "assets/screenshots/light.png",
+      "alt": "The same demo board in Orca's light theme.",
+      "caption": "Light theme"
+    }
+  ],
   "execution": "trusted-worker",
   "pluginApi": 1,
   "main": "src/worker/index.ts",
-  "engines": { "orca": ">=1.4.274" },
+  "engines": {
+    "orca": ">=1.4.274"
+  },
   "contributes": {
     "customEditors": [
       {
         "id": "board",
-        "title": "Bot Kanban Board",
-        "extensions": [".botkanban"],
-        "entry": "editor/board.html",
-        "frame": "isolated"
+        "title": "Kanban for Bot",
+        "extensions": [
+          ".botboard"
+        ],
+        "entry": "editor/board.html"
       }
     ],
     "commands": [
-      { "id": "bot-kanban-board.open", "title": "Open Bot Kanban Board" },
-      { "id": "bot-kanban-board.needs-you", "title": "Show Needs you" }
+      {
+        "id": "kanban-for-bot.open",
+        "title": "Open Kanban for Bot"
+      },
+      {
+        "id": "kanban-for-bot.needs-you",
+        "title": "Kanban for Bot: go to what needs you"
+      }
     ],
     "statusBarItems": [
-      { "id": "needs-you", "text": "Needs you \u2026", "icon": "bell", "command": "bot-kanban-board.needs-you" }
+      {
+        "id": "needs-you",
+        "text": "Needs you …",
+        "icon": "bell",
+        "tooltip": "Bot questions waiting for you",
+        "command": "kanban-for-bot.needs-you"
+      }
     ],
     "events": [
-      { "on": "agent.status.changed" },
-      { "on": "workspace.created" },
-      { "on": "workspace.removed" },
-      { "on": "workspace.changed" }
+      {
+        "on": "agent.status.changed"
+      }
     ],
     "settings": [
-      { "key": "demo", "type": "boolean", "default": false, "title": "Demo data (restart plugin to apply)" },
-      { "key": "orcaPath", "type": "string", "default": "", "title": "Orca executable path" },
-      { "key": "ghPath", "type": "string", "default": "", "title": "GitHub CLI executable path" },
+      {
+        "key": "demo",
+        "type": "boolean",
+        "default": false,
+        "title": "Demo data",
+        "description": "Show a made-up board with every status, blockers and questions instead of reading your bots. Or open examples/Demo.botboard from the plugin's repository."
+      },
+      {
+        "key": "defaultBot",
+        "type": "string",
+        "default": "",
+        "title": "Default bot",
+        "description": "Bot whose board opens when the focused workspace belongs to no bot.",
+        "placeholder": "My bot"
+      },
+      {
+        "key": "orcaPath",
+        "type": "string",
+        "default": "",
+        "title": "Orca executable path",
+        "placeholder": "/Applications/Orca.app/Contents/Resources/bin/orca"
+      },
       {
         "key": "itemsSeconds",
         "type": "integer",
-        "default": 60,
-        "title": "Visible board item safety sweep interval (seconds)",
-        "minimum": 30,
-        "maximum": 3600
+        "default": 30,
+        "minimum": 15,
+        "maximum": 3600,
+        "title": "Visible board refresh (seconds)"
       },
       {
-        "key": "prSeconds",
+        "key": "statusSeconds",
         "type": "integer",
-        "default": 90,
-        "title": "Pull request refresh interval (seconds)",
-        "minimum": 10,
-        "maximum": 3600
+        "default": 60,
+        "minimum": 30,
+        "maximum": 3600,
+        "title": "Needs you check (seconds)"
       }
     ]
   },
   "capabilities": [
-    { "kind": "notifications:show" },
-    { "kind": "storage:own" },
-    { "kind": "settings:own" },
-    { "kind": "workspace:read" },
-    { "kind": "workspace:write" },
-    { "kind": "agent:read" }
+    {
+      "kind": "notifications:show"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "agent:read"
+    }
   ]
 }

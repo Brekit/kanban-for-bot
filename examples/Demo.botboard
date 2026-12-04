@@ -1,0 +1,8 @@
+{
+  "kind": "orca-bot-task-board",
+  "version": 1,
+  "bot": "Fast Developer",
+  "botId": "demo-fast-developer",
+  "demo": true,
+  "note": "Opens the Kanban for Bot demo: made-up tasks under the name Fast Developer. Reads nothing from your bots."
+}

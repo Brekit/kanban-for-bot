@@ -1,201 +1,116 @@
-import { count } from './metrics'
-import type { StorageApi } from 'orca'
-import { digest, isChunkRecord, readChunks, writeChunks } from './chunked-storage'
-
-let cache: StorageApi | undefined
-let cacheFailure: (e: unknown) => void = console.warn
-export function configureCliCache(storage: StorageApi, report: (e: unknown) => void) {
-  cache = storage
-  cacheFailure = report
-}
+// Runs the `orca` CLI read-only and unwraps its `{ ok, result }` envelope.
+// Adapted from guilatrova/bot-kanban-board (MIT), src/worker/cli.ts.
 import { execFile } from 'node:child_process'
 import { constants } from 'node:fs'
 import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { promisify } from 'node:util'
-import type { Source } from '../core/model'
 
-const timeoutSeconds = 45
 const execute = promisify(execFile)
-const sessionKeys = [
-  'ORCA_AGENT_SESSION_ID',
-  'ORCA_AGENT_SESSION_SPAWN_TOKEN',
-  'ORCA_BOT_TOOLS_TOKEN',
-  'ORCA_STRUCTURED_SESSION',
-]
-type Binary = 'orca' | 'gh'
+const timeoutMs = 45_000
+// A worker started from a bot's own session would act as that bot; the board must read as the owner.
+const sessionKeys = ['ORCA_AGENT_SESSION_ID', 'ORCA_AGENT_SESSION_SPAWN_TOKEN', 'ORCA_BOT_TOOLS_TOKEN']
 
-async function binaryPath(binary: Binary, configured: string): Promise<string> {
+export class CliError extends Error {
+  constructor(
+    message: string,
+    readonly command: string,
+    readonly code: string | null = null,
+  ) {
+    super(message)
+  }
+}
+
+let resolved: { configured: string; path: string } | null = null
+export async function orcaPath(configured: string): Promise<string> {
+  if (resolved && resolved.configured === configured) return resolved.path
   const config = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
   const dirs = [
     ...(process.env.PATH || '').split(delimiter).filter(Boolean),
+    '/Applications/Orca.app/Contents/Resources/bin',
+    join(homedir(), 'Applications/Orca.app/Contents/Resources/bin'),
     join(config, 'orca/cli/bin'),
     join(config, 'orca/linux-orca-cli-shim'),
     '/opt/homebrew/bin',
     '/usr/local/bin',
   ]
-  const paths = configured ? [configured] : dirs.map((dir) => join(dir, binary))
-  for (const path of paths) {
+  const candidates = configured ? [configured] : dirs.map((dir) => join(dir, 'orca'))
+  for (const path of candidates) {
     try {
       await access(path, constants.X_OK)
+      resolved = { configured, path }
       return path
     } catch {
       continue
     }
   }
-  throw new Error(`Cannot find executable ${binary}`)
+  throw new CliError(
+    `Cannot find the orca command line tool (looked in ${configured || [...new Set(dirs)].join(', ')}). ` +
+      'Set its full path in the plugin settings (Orca path), for example /Applications/Orca.app/Contents/Resources/bin/orca.',
+    'orca',
+  )
 }
 
-export function commandLabel(binary: Binary, args: string[]) {
-  return [binary, ...args.slice(0, binary === 'orca' ? 3 : 1).filter((arg) => !arg.startsWith('-'))].join(' ')
-}
+export const label = (args: string[]) => ['orca', ...args.filter((a) => !a.startsWith('-')).slice(0, 3)].join(' ')
 
-export async function runCli(
-  binary: Binary,
-  args: string[],
-  configured = '',
-  format: 'json' | 'text' = 'json',
-): Promise<Source<unknown>> {
-  const headers = binary === 'gh' && args[0] === 'api' && !args.includes('--paginate')
-  const command = commandLabel(binary, args)
-  const env = { ...process.env }
-  if (sessionKeys.some((key) => key in env)) {
-    return {
-      ok: false,
-      command,
-      message: 'The board is running inside a bot session.',
-      next: 'Open it from the Orca desktop app as yourself.',
+export type Runner = (args: string[]) => Promise<unknown>
+
+/** A runner bound to the configured executable; every call adds `--json`. */
+export function runner(configured: () => string, log: (line: string) => void = () => undefined): Runner {
+  let reported = ''
+  return async (args) => {
+    const command = label(args)
+    if (sessionKeys.some((key) => key in process.env))
+      throw new CliError('The board runs inside a bot session. Open it from the Orca app as yourself.', command)
+    let path: string
+    try {
+      path = await orcaPath(configured())
+    } catch (error) {
+      log(`cli: ${error instanceof Error ? error.message : String(error)}`)
+      throw error
     }
+    if (path !== reported) {
+      reported = path
+      log(`cli: using ${path}`)
+    }
+    let stdout: string
+    try {
+      ;({ stdout } = await execute(path, [...args, '--json'], { timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 }))
+    } catch (error) {
+      const out = error && typeof error === 'object' && 'stdout' in error ? String(error.stdout) : ''
+      const envelope = parse(out)
+      const message =
+        envelopeError(envelope)?.message ??
+        (error instanceof Error ? error.message.split('\n').slice(-2).join(' ').trim() : 'Command failed')
+      log(`cli: orca ${args.join(' ')} failed: ${message}`)
+      throw new CliError(message, command, envelopeError(envelope)?.code ?? null)
+    }
+    const json = parse(stdout)
+    if (json && typeof json === 'object' && 'ok' in json && json.ok === true && 'result' in json) return json.result
+    throw new CliError(envelopeError(json)?.message ?? 'Invalid Orca response', command, envelopeError(json)?.code)
   }
-  let previous: Buffer | null = null
-  function reused() {
-    count('notModified')
-    count('hits')
-    return { ok: true as const, value: JSON.parse(previous!.toString()) as unknown }
-  }
+}
+
+function parse(text: string): unknown {
   try {
-    const path = await binaryPath(binary, configured)
-    const cacheKey =
-      headers && !args.includes('--method') && args[1] !== 'graphql'
-        ? 'rest-' + digest(JSON.stringify([path, args]))
-        : null
-    const meta = cacheKey && cache ? await cache.get(cacheKey) : null
-    const record = isChunkRecord(meta) && 'etag' in meta && typeof meta.etag === 'string' ? meta : null
-    previous = record && cache && cacheKey ? await readChunks(cache, cacheKey, record) : null
-    const conditional = previous && record ? ['-H', 'If-None-Match: ' + record.etag] : []
-    count(binary === 'gh' ? 'github' : 'orca')
-    if (binary === 'gh' && args[1] === 'graphql') count('graphql')
-    const { stdout } = await execute(path, headers ? [args[0]!, '-i', ...conditional, ...args.slice(1)] : args, {
-      env,
-      timeout: timeoutSeconds * 1000,
-      maxBuffer: 64 * 1024 * 1024,
-    })
-    if (format === 'text') return { ok: true, value: stdout }
-    if (previous && /^HTTP\/[^ ]+ 304\b/.test(stdout)) return reused()
-    if (cacheKey) count('misses')
-    const body = headers ? stdout.replace(/^HTTP\/[^]*?\r?\n\r?\n/, '') : stdout
-    const json: unknown = JSON.parse(body)
-    const etag = stdout.split(/\r?\n\r?\n/, 1)[0]?.match(/^etag:[ \t]*([^\r\n]+)/im)?.[1]
-    if (etag && cacheKey && cache)
-      await writeChunks(cache, cacheKey, Buffer.from(body), { etag }, record ?? undefined).catch(cacheFailure)
-    if (binary === 'gh') return { ok: true, value: json }
-    if (json && typeof json === 'object' && 'ok' in json && json.ok === true && 'result' in json)
-      return { ok: true, value: json.result }
-    throw new Error(envelopeMessage(json) || 'Invalid Orca response')
-  } catch (error) {
-    let message = error instanceof Error ? error.message.split('\n').slice(-2).join(' ').trim() : 'Command failed'
-    let detail: string | undefined
-    const timedOut =
-      error instanceof Error &&
-      'killed' in error &&
-      error.killed === true &&
-      'signal' in error &&
-      error.signal === 'SIGTERM'
-    const network =
-      binary === 'gh' &&
-      error instanceof Error &&
-      'stderr' in error &&
-      /error connecting to|dial tcp|ENOTFOUND|ECONNRESET|ETIMEDOUT|getaddrinfo|no such host/i.test(String(error.stderr))
-    let status: number | undefined,
-      resetAt: number | undefined,
-      rateLimited = false
-    if (error && typeof error === 'object' && 'stdout' in error && typeof error.stdout === 'string') {
-      const output = error.stdout
-      if (previous && /^HTTP\/[^ ]+ 304\b/.test(output)) return reused()
-      const http = output.match(/^HTTP\/[\d.]+ (\d{3})/i) ?? message.match(/HTTP (\d{3})/i)
-      status = http ? Number(http[1]) : undefined
-      const head = output.split(/\r?\n\r?\n/, 1)[0] ?? ''
-      const reset = head.match(/^x-ratelimit-reset:\s*(\d+)/im)
-      const wait = head.match(/^retry-after:[ \t]*([^\r\n]+)/im)
-      rateLimited = Boolean(wait || /^x-ratelimit-remaining:\s*0\s*$/im.test(head))
-      const retryAt = wait
-        ? /^\d+$/.test(wait[1]!.trim())
-          ? Date.now() + Number(wait[1]) * 1000
-          : Date.parse(wait[1]!)
-        : 0
-      resetAt = Math.max(Number(reset?.[1] ?? 0) * 1000, retryAt || 0) || undefined
-      try {
-        const payload: unknown = JSON.parse(output.replace(/^HTTP\/[^]*?\r?\n\r?\n/, ''))
-        if (
-          binary === 'gh' &&
-          payload &&
-          typeof payload === 'object' &&
-          'message' in payload &&
-          typeof payload.message === 'string'
-        ) {
-          message = payload.message
-          const errors: unknown[] = 'errors' in payload && Array.isArray(payload.errors) ? payload.errors : []
-          const lines = errors.map((entry) => {
-            if (typeof entry === 'string') return entry
-            if (!entry || typeof entry !== 'object') return ''
-            if ('message' in entry && typeof entry.message === 'string' && entry.message.trim()) return entry.message
-            return [
-              'resource' in entry && entry.resource,
-              'field' in entry && entry.field,
-              'code' in entry && entry.code,
-            ]
-              .filter((v) => typeof v === 'string' && v)
-              .join(' ')
-          })
-          const url =
-            'documentation_url' in payload && typeof payload.documentation_url === 'string'
-              ? payload.documentation_url
-              : ''
-          detail = [message, ...lines, url]
-            .filter(Boolean)
-            .join('\n')
-            .replace(/\r\n/g, '\n')
-            .replace(/\n(?:[ \t]*\n)+/g, '\n\n')
-            .trim()
-        } else message = envelopeMessage(payload) || message
-      } catch {
-        /* No Orca envelope. */
-      }
-    }
-    return {
-      ok: false,
-      command,
-      message,
-      ...(detail ? { detail } : {}),
-      ...(timedOut ? { kind: 'timeout' as const, timeoutSeconds } : network ? { kind: 'network' as const } : {}),
-      ...(status ? { status } : {}),
-      ...(resetAt ? { resetAt } : {}),
-      ...(rateLimited ? { rateLimited } : {}),
-      next:
-        binary === 'gh'
-          ? status === 401 || /not logged (?:in|into)|gh auth login/i.test(message)
-            ? 'Run gh auth login.'
-            : 'Check the GitHub connection and refresh.'
-          : 'Check the Orca path setting and computer connection, then refresh.',
+    return JSON.parse(text)
+  } catch {
+    // Some commands print a JSON line, then a human summary line.
+    const first = text.split('\n').find((line) => line.trim().startsWith('{'))
+    try {
+      return first ? JSON.parse(first) : null
+    } catch {
+      return null
     }
   }
 }
-
-function envelopeMessage(json: unknown): string | null {
+function envelopeError(json: unknown): { message: string; code: string | null } | null {
   if (!json || typeof json !== 'object' || !('error' in json)) return null
-  const error = json.error
-  return error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
-    ? error.message
-    : null
+  const e = json.error
+  if (!e || typeof e !== 'object') return null
+  return {
+    message: 'message' in e && typeof e.message === 'string' ? e.message : 'Orca error',
+    code: 'code' in e && typeof e.code === 'string' ? e.code : null,
+  }
 }

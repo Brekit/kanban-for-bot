@@ -1,346 +1,233 @@
-import { measure } from './metrics'
-import { dedupe, inFlight } from './dedupe'
-import { watchItems } from './refresh-items'
-import { invalidateOrca } from './sources/orca'
-import { configureCliCache } from './cli'
-import { serveFiles } from './pr-files'
-import { boardStatus } from './status'
-import { failureLog } from './failure-log'
-import { readBoardPr, readFailureToLog, refreshFailure } from './read-board-pr'
-import { mergePreflight } from './merge-preflight'
-import { savedBoard } from './saved-board'
-import { serveSnapshots } from './snapshot'
-import { retry } from './polling'
+// Worker: reads a bot's board for the editor tabs that show it, keeps visible ones fresh, runs
+// the palette commands and the "Needs you" status bar item. It never writes to bots or items.
+import { createHash } from 'node:crypto'
 import type { OrcaWorkerApi } from 'orca/worker'
-import type { Snapshot, Progress } from '../protocol'
-import { prKey, type Failure } from '../core/model'
-import { refreshItemData } from './refresh-items'
-import { assessMerge, mergedToday, type MergedPr } from '../core/merge'
-import { github, mergePr, closePr } from './sources/github'
-import { registerBoardCommands } from './board-file'
-import { sendBotMessage } from './bot-message'
-import { avatars, serveAvatars } from './avatars'
-import { notifications } from './bells'
-import { jump } from './jump'
-import { demoBoard, demoMerge } from '../demo'
-export default async function activate(host: OrcaWorkerApi) {
-  const { write, logged, loggedStorage } = failureLog(undefined, (message) => host.log(message))
-  const { worker: orca, refresh: measuredRefresh } = measure(
-    host,
-    (step, fields) => void write({ step, fields, error: null }),
-  )
-  const readSettings = () => dedupe('settings', () => orca.settings.get())
-  let settings = await readSettings()
-  const demo = settings.demo === true
+import type { ClosedRange, Snapshot } from '../core/model'
+import { itemLink } from '../core/board'
+import { demoSnapshot } from '../core/demo'
+import { chunkChars, replyBytes, type BoardReply, type BoardTarget } from '../protocol'
+import { runner } from './cli'
+import { discovery as makeDiscovery, localLabel } from './discovery'
+import { openBoard, focusedBot } from './open-board'
+import { memo, readBot } from './read-bot'
+import { clip, needsYouStatus } from './status'
+import { openItem, systemOpener, type Opener } from './jump'
+
+interface Watch {
+  target: BoardTarget
+  range: ClosedRange
+  panels: Map<string, boolean>
+  snapshot: Snapshot | null
+  rev: string
+  readAt: number
+  reading: Promise<void> | null
+  error: string | null
+}
+
+export const revOf = (s: Snapshot) => createHash('sha1').update(JSON.stringify({ ...s, fetchedAt: 0 })).digest('hex')
+
+export default async function activate(orca: OrcaWorkerApi, opener: Opener = systemOpener) {
+  let settings = await orca.settings.get()
   orca.settings.onDidChange(() => {
-    void readSettings()
-      .then((value) => {
-        settings = value
-      })
-      .catch((error) => orca.log(String(error)))
+    void orca.settings.get().then((s) => (settings = s))
   })
+  const demo = () => settings.demo === true
+  /** Demo data: the setting, or a board file that asks for it. */
+  const isDemo = (target: { demo?: boolean }) => demo() || target.demo === true
+  const log = (m: string) => orca.log(m)
+  const run = runner(() => String(settings.orcaPath || ''), log)
+  const read = memo(run)
+  const discovery = makeDiscovery(run, log)
+  log(`activate: Kanban for Bot on ${localLabel()} (${process.platform}), PATH ${process.env.PATH ?? '(unset)'}`)
+  const status = needsYouStatus(orca, read, discovery, log)
+  const watches = new Map<string, Watch>()
+  const chunks = new Map<string, string[]>()
+  const visible = () => [...watches.values()].filter((w) => [...w.panels.values()].some(Boolean))
 
-  const data: Snapshot = demo
-    ? demoBoard()
-    : {
-        sources: { orca: { status: 'stale', at: 0 }, github: { status: 'stale', at: 0 } },
-        computers: [],
-        prs: [],
-        repos: {},
-        merged: [],
-        banner: null,
-        total: 0,
-        itemsAt: 0,
-        prsAt: 0,
-        error: null,
-        focus: false,
-      }
-  const report = (error: unknown) => {
-    orca.log(String(error))
-    void write({ step: 'plugin', error })
+  async function load(watch: Watch) {
+    const snapshot = isDemo(watch.target)
+      ? { ...demoSnapshot(), bot: { ...demoSnapshot().bot, id: watch.target.botId, name: watch.target.bot } }
+      : await readBot(read, await discovery.find(watch.target.botId, watch.target.bot), watch.range, log)
+    snapshot.range = watch.range
+    const rev = revOf(snapshot)
+    watch.readAt = Date.now()
+    watch.error = null
+    if (rev === watch.rev) return
+    watch.snapshot = snapshot
+    watch.rev = rev
+    orca.panels.post('board.changed', { botId: watch.target.botId, rev })
   }
-  const storage = loggedStorage(orca)
-  configureCliCache(storage, report)
-  const saved = savedBoard(storage, data, report)
-  if (!demo) await Promise.all([saved.load('orca'), saved.load('github')])
-  const status = await boardStatus(orca, data, demo, report)
-  const landed = new Map<string, MergedPr>()
-  function removeOpen(key: string) {
-    const before = data.prs.length
-    data.prs = data.prs.filter((p) => prKey(p) !== key)
-    data.total = Math.max(0, data.total - (before - data.prs.length))
-  }
-  function recordMerged(row: MergedPr) {
-    const key = prKey(row)
-    removeOpen(key)
-    if (mergedToday([row]).length) {
-      landed.set(key, row)
-      data.merged = mergedToday([row, ...data.merged.filter((p) => prKey(p) !== key)])
-    }
-    publish()
-  }
-  const closingPrs = new Set<string>()
-  const busy = (key: string) => closingPrs.has(key) || data.running?.includes(key)
-  const path = async (key: string) => String(settings[key] || '')
-  const avatar = avatars(storage, (error) => write({ step: 'avatar', error }))
-  if (!demo) await avatar.clearOversized().catch(report)
-
-  let postTimer: ReturnType<typeof setTimeout> | undefined
-  function publish() {
-    if (postTimer) return
-    postTimer = setTimeout(() => {
-      postTimer = undefined
-      status()
-      publishSnapshot()
-    }, 250)
-  }
-  const evaluateBells = await notifications(orca, data, publish, storage)
-  function refreshItems() {
-    return dedupe('refresh-items', () =>
-      measuredRefresh(() => refreshItemData(orca, data, path, saved, avatar, evaluateBells, publish)).catch((error) => {
-        report(error)
-        data.sources.orca = { ...data.sources.orca, status: 'failed' }
-        publish()
-      }),
-    )
-  }
-  const visible = new Set<string>()
-  let timer: ReturnType<typeof setTimeout> | undefined,
-    failures = 0,
-    retryAt = 0,
-    limitedUntil = 0
-  const prInterval = () => Math.max(10, Number(settings.prSeconds) || 90) * 1000
-  async function planPoll() {
-    clearTimeout(timer)
-    if (visible.size && !demo)
-      timer = setTimeout(() => void refreshPrs(), retryAt ? Math.max(1, retryAt - Date.now()) : prInterval())
-  }
-  const reportRefreshFailure = (error: unknown) => refreshFailure(error, report)
-  function refreshPrs(): Promise<void | Failure> {
-    if (limitedUntil > Date.now()) return planPoll().catch(reportRefreshFailure)
-
-    const previousPrs = data.sources.github
-    return dedupe('refresh-prs', () =>
-      measuredRefresh(async () => {
-        const result = await github(await path('ghPath'), new Date())
-        const search = result.ok ? result.value.merged : result
-        if (result.ok && search.ok) {
-          for (const [key, row] of landed) if (!mergedToday([row]).length) landed.delete(key)
-          data.prs = result.value.prs.filter((pr) => !landed.has(prKey(pr)))
-          data.repos = result.value.repos
-          data.merged = mergedToday([...landed.values(), ...search.value.filter((pr) => !landed.has(prKey(pr)))])
-          data.total = result.value.total - (result.value.prs.length - data.prs.length)
-          data.login = result.value.login
-          data.syncedAt = result.value.syncedAt
-          data.allOpenLoaded = result.value.allOpenLoaded
-          data.prsAt = Date.now()
-          data.sources.github = { status: 'fresh', at: data.prsAt }
-          data.error = null
-          publish()
-          await saved.save('github')
-          await pruneFiles().catch(report)
-          await evaluateBells({ open: data.prs, merged: data.merged, complete: result.value.allOpenLoaded })
-        }
-        if (!search.ok) {
-          data.error = search
-          data.sources.github = { ...data.sources.github, status: 'failed' }
-          const next = retry(search, ++failures, Date.now())
-          retryAt = next.at
-          limitedUntil = next.limited ? retryAt : 0
-          data.banner = next.message
-        } else {
-          data.banner = null
-          failures = 0
-          retryAt = 0
-          limitedUntil = 0
-        }
-        publish()
+  function refresh(watch: Watch) {
+    watch.reading ??= load(watch)
+      .catch((error: unknown) => {
+        watch.error = error instanceof Error ? error.message : String(error)
+        log(`board: reading ${watch.target.bot} failed: ${watch.error}`)
       })
-        .catch((error) => {
-          if (data.sources.github === previousPrs) data.sources.github = { ...data.sources.github, status: 'failed' }
-          publish()
-          throw error
-        })
-        .finally(planPoll)
-        .catch(reportRefreshFailure),
-    )
+      .finally(() => (watch.reading = null))
+    return watch.reading
   }
-  async function visibilityChanged(id: string, shown: boolean) {
-    if (shown) {
-      const first = !visible.size
-      visible.add(id)
-      if (!demo && first && (!data.itemsAt || data.sources.orca.status === 'stale')) void refreshItems()
-      if (!demo && first && limitedUntil <= Date.now()) await refreshPrs()
-      else if (!inFlight('refresh-prs')) await planPoll()
-    } else {
-      visible.delete(id)
-      if (!visible.size) clearTimeout(timer)
+
+  orca.panels.handle('board.get', async (input, { panel }) => {
+    let watch = watches.get(input.botId)
+    if (!watch) {
+      watch = { target: input, range: input.range, panels: new Map(), snapshot: null, rev: '', readAt: 0, reading: null, error: null }
+      watches.set(input.botId, watch)
     }
-  }
-  const publishSnapshot = serveSnapshots(
-    orca,
-    data,
-    async (id, shown) => {
-      if (shown && !demo) {
-        visible.add(id)
-        if (!data.prsAt && !data.itemsAt) {
-          await Promise.all([refreshPrs(), refreshItems()])
-          return
-        }
-        if (visible.size === 1) {
-          if (!data.itemsAt || data.sources.orca.status === 'stale') void refreshItems()
-          if (!data.prsAt || data.sources.github.status === 'stale' || Date.now() - data.prsAt >= prInterval())
-            void refreshPrs()
-          else void planPoll()
-        }
-      }
-    },
-    visibilityChanged,
-  )
-  orca.panels.handle(
-    'pr.read',
-    logged(
-      'PR read',
-      async (input) =>
-        readBoardPr(await path('ghPath'), input, data, demo, async () => publish(), recordMerged, removeOpen),
-      readFailureToLog,
-    ),
-  )
-  orca.panels.handle('board.refresh', async () => {
-    if (demo) publish()
-    else {
-      await inFlight('refresh-items')
-      invalidateOrca('all')
-      await Promise.all([refreshItems(), refreshPrs()])
+    watch.panels.set(panel.id, true)
+    const rangeChanged = watch.range !== input.range
+    watch.range = input.range
+    if (!watch.snapshot || rangeChanged || input.fresh) {
+      if (rangeChanged || !watch.snapshot) watch.reading = null
+      await refresh(watch)
+    } else if (Date.now() - watch.readAt > 10_000) {
+      // A board seen moments ago opens at once; a newer read arrives as `board.changed`.
+      void refresh(watch)
     }
+    if (!watch.snapshot) {
+      watches.delete(input.botId)
+      throw Error(watch.error ?? 'The board could not be read.')
+    }
+    const json = JSON.stringify(watch.snapshot)
+    if (Buffer.byteLength(json) <= replyBytes) return { rev: watch.rev, snapshot: watch.snapshot } satisfies BoardReply
+    const parts: string[] = []
+    for (let i = 0; i < json.length; ) {
+      let end = Math.min(i + chunkChars, json.length)
+      // Never split a surrogate pair: a lone half does not survive the bridge's encoding.
+      if (end < json.length && /[\uD800-\uDBFF]/.test(json[end - 1]!)) end--
+      parts.push(json.slice(i, end))
+      i = end
+    }
+    chunks.set(watch.rev, parts)
+    if (chunks.size > 4) chunks.delete(chunks.keys().next().value!)
+    return { rev: watch.rev, chunks: parts.length }
+  })
+  orca.panels.handle('board.chunk', async ({ rev, index }) => {
+    const part = chunks.get(rev)?.[index]
+    if (part === undefined) throw Error('Board changed while loading. Reload.')
+    return { data: part }
+  })
+  orca.panels.handle('board.visibility', async (input, { panel }) => {
+    const watch = watches.get(input.botId)
+    if (!watch) return null
+    if (input.visible) {
+      watch.panels.set(panel.id, true)
+      if (Date.now() - watch.readAt > 10_000) void refresh(watch)
+    } else watch.panels.set(panel.id, false)
     return null
   })
-  serveAvatars(
-    orca,
-    avatar,
-    () => (!demo && data.sources.orca.status === 'fresh' ? data.computers : []),
-    () => path('orcaPath'),
-  )
-  orca.panels.handle(
-    'bot.tell',
-    async (input) =>
-      demo || sendBotMessage(await path('orcaPath'), data.computers, input, (message) => orca.log(message)),
-  )
-  orca.panels.handle('board.jump', async (input) =>
-    demo ? 'Demo chat selected.' : jump(orca, data.computers, await path('orcaPath'), input),
-  )
-  async function reconcile(input: { repo: string; number: number }) {
-    await inFlight('refresh-prs')
-    const result = await readBoardPr(
-      await path('ghPath'),
-      { ...input, prOnly: true },
-      data,
-      false,
-      async () => publish(),
-      recordMerged,
-      removeOpen,
-    )
-    if (!result.ok) report(result)
-    await saved.save('github')
-    await pruneFiles().catch(report)
-  }
-  orca.panels.handle(
-    'pr.close',
-    logged('close', async (input) => {
-      const key = prKey(input)
-      const pr = data.prs.find((p) => prKey(p) === key)
-      if (demo || !pr || busy(key) || data.error)
-        return {
-          ok: false as const,
-          command: 'Close PR',
-          message: demo ? 'Demo data is read-only.' : 'Pull request unavailable.',
-          next: 'Refresh the board.',
-        }
-      closingPrs.add(key)
+  orca.panels.handle('board.refresh', async (input) => {
+    const watch = watches.get(input.botId)
+    if (watch) {
+      watch.readAt = 0
+      await refresh(watch)
+    }
+    void status.refresh().catch(log)
+    return null
+  })
+  orca.panels.handle('board.open', async (input) => {
+    if (input.kind === 'item' && input.number !== undefined) {
+      if (isDemo(input)) return `Demo: would open orca://bot/${input.botId}?botItem=${input.number}`
+      log(`open item: ${itemLink(input.botId, input.number)}`)
       try {
-        const result = await closePr(await path('ghPath'), pr)
-        if (result.ok) {
-          removeOpen(key)
-          publish()
-        }
-        return result
-      } finally {
-        closingPrs.delete(key)
-        void reconcile(input).catch(report)
+        return succeeded(await openItem(opener, input.botId, input.number))
+      } catch (error) {
+        throw Error(await report(Error(`Could not hand ${itemLink(input.botId, input.number)} to Orca: ${String(error)}`)))
       }
-    }),
-  )
-  orca.panels.handle(
-    'pr.merge',
-    logged('preflight', async (input, setStep) => {
-      const key = prKey(input),
-        pr = data.prs.find((p) => prKey(p) === key),
-        repo = data.repos[input.repo]
-      if (
-        !pr ||
-        !input.sha ||
-        input.updated !== pr.updated ||
-        input.sha !== pr.sha ||
-        !repo?.ok ||
-        data.error ||
-        busy(key)
+    }
+    if (isDemo(input)) return 'Demo data: no workspace to open.'
+    try {
+      return succeeded(await openBoard(orca, read, await discovery.find(input.botId, input.bot), log))
+    } catch (error) {
+      throw Error(await report(error))
+    }
+  })
+
+  async function openFor(found: Awaited<ReturnType<typeof focusedBot>>) {
+    if (found) return openBoard(orca, read, found, log)
+    const all = await discovery.all()
+    const wanted = String(settings.defaultBot || '')
+    const target = (wanted && all.find((f) => f.bot.name === wanted)) || all[0]
+    if (!target) {
+      const why = discovery.problems().join('; ')
+      throw Error(
+        'Found no bots on this computer or a paired Orca server.' +
+          (why ? ` Could not read: ${why}.` : ' Check that the server with your bots is paired and connected.'),
       )
-        return {
-          ok: false as const,
-          command: 'Merge',
-          message: 'Pull request unavailable, changed or already merging.',
-          next: 'Refresh the board and reopen the confirmation.',
-        }
-      data.running = [...(data.running ?? []), key]
-      publish()
+    }
+    log(`open: no bot workspace in focus; opening ${wanted && target.bot.name === wanted ? 'the default bot' : 'the first bot'}, ${target.bot.name}`)
+    return openBoard(orca, read, target, log)
+  }
+  /** A failure the owner must see: the plugin log, a red status bar item in Orca's window, and
+   *  an OS notification (which macOS may not show while Orca is in front). */
+  const report = async (error: unknown) => {
+    const text = error instanceof Error ? error.message : String(error)
+    log(`failed: ${text}`)
+    await status.alert('Kanban for Bot: could not open', text)
+    const shown = (await orca.host
+      .call('notifications.show', { title: 'Kanban for Bot could not open the board', body: clip(text, 1000) })
+      .catch((e: unknown) => (log(`notifications.show failed: ${String(e)}`), null))) as { delivered?: boolean } | null
+    if (shown && shown.delivered === false) log('notifications.show: the system did not show the notification')
+    return text
+  }
+  /** A finished open: log it and put the status bar back from any earlier alert. */
+  function succeeded(text: string) {
+    log(text)
+    status.clearAlert()
+    void status.refresh().catch((e: unknown) => log(String(e)))
+    return text
+  }
+  const command = (name: string, body: () => Promise<string>) =>
+    orca.commands.register(name, async () => {
+      log(`${name}: start`)
+      status.clearAlert()
       try {
-        let current = pr
-        if (!demo && !input.bulk) {
-          const live = await mergePreflight(await path('ghPath'), input, data, recordMerged, removeOpen, publish)
-          if (!live.ok) return live
-          current = live.value
-        }
-        const assessment = assessMerge(current, repo.value)
-        if (!assessment.canMerge || !assessment.methods.includes(input.method))
-          return {
-            ok: false as const,
-            command: 'Merge',
-            message: assessment.blockers.join(' ') || 'Method unavailable.',
-            next: 'Refresh and check the repository settings.',
-          }
-        const progress = (e: Progress) => {
-          setStep('merge')
-          orca.panels.post('merge.progress', e)
-        }
-        const ready = () => {
-          current.draft = false
-          publish()
-        }
-        const result = demo
-          ? await demoMerge(current, progress, ready, false)
-          : await mergePr(await path('ghPath'), current, input, progress, ready)
-        if (result.ok) recordMerged({ ...current, mergedAt: new Date().toISOString() })
-        return result
-      } finally {
-        data.running = data.running?.filter((k) => k !== key)
-        publish()
-        if (!demo) void reconcile(input).catch(report)
+        return succeeded(await body())
+      } catch (error) {
+        return report(error)
       }
-    }),
-  )
-  const pruneFiles = serveFiles(orca, storage, data, path, logged)
-  registerBoardCommands(orca, async () => (demo ? null : await path('orcaPath')))
-  if (demo) return
-  watchItems(
-    orca,
-    data,
-    () => Boolean(visible.size),
-    () => Number(settings.itemsSeconds) || 60,
-    async (kind, environment, bot) => {
-      await inFlight('refresh-items')
-      invalidateOrca(kind, environment, bot)
-      await refreshItems()
+    })
+  command('kanban-for-bot.open', async () => openFor(await focusedBot(orca, read, discovery, log)))
+  command('kanban-for-bot.needs-you', async () => {
+    const waiting = await status.refresh()
+    // One question: straight to it, where Orca shows the quick replies and the reply box.
+    if (waiting.length === 1) return await openItem(opener, waiting[0]!.found.bot.id, waiting[0]!.number)
+    if (waiting.length > 1) {
+      const counts = new Map<string, number>()
+      for (const w of waiting) counts.set(w.found.bot.id, (counts.get(w.found.bot.id) ?? 0) + 1)
+      const top = [...counts].sort((a, b) => b[1] - a[1])[0]![0]
+      return await openBoard(orca, read, waiting.find((w) => w.found.bot.id === top)!.found, log)
+    }
+    return await openFor(await focusedBot(orca, read, discovery, log))
+  })
+
+  // Visible boards refresh on a timer and soon after agents change status; the status bar on a
+  // slower timer. Hidden boards are not read.
+  let soon: ReturnType<typeof setTimeout> | undefined
+  const nudge = () => {
+    clearTimeout(soon)
+    soon = setTimeout(() => {
+      for (const w of visible()) void refresh(w)
+    }, 3000)
+  }
+  orca.events.on('agent.status.changed', nudge)
+  const tick = setInterval(
+    () => {
+      for (const w of visible()) if (Date.now() - w.readAt >= itemsMs() - 500) void refresh(w)
     },
-    report,
+    5000,
   )
+  const itemsMs = () => Math.max(15, Number(settings.itemsSeconds) || 30) * 1000
+  const statusMs = () => Math.max(30, Number(settings.statusSeconds) || 60) * 1000
+  let statusTimer: ReturnType<typeof setTimeout>
+  const statusLoop = () => {
+    void (demo() ? Promise.resolve() : status.refresh().then(() => undefined))
+      .catch((e: unknown) => log(String(e)))
+      .finally(() => (statusTimer = setTimeout(statusLoop, statusMs())))
+  }
+  statusLoop()
+  return () => {
+    clearInterval(tick)
+    clearTimeout(statusTimer)
+    clearTimeout(soon)
+  }
 }

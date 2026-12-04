@@ -1,157 +1,178 @@
-import { isAsleep } from './actions'
+// Pure board logic shared by the editor and the worker: columns, chat chips, sub-issue progress and
+// what blocks a task. No DOM, no Node.
 import {
-  type Item,
-  type MappedPr,
-  botKey,
   isClosed,
-  itemLane,
-  itemLanes,
-  type Computer,
-  type PullRequest,
+  isLiveWorker,
+  openStatuses,
+  type AgentRow,
+  type ClosedRange,
+  type OpenStatus,
+  type Snapshot,
+  type Task,
+  type Worker,
+  type WorkspaceNode,
 } from './model'
-import { isToday, type MergedPr } from './merge'
-import { stackOrder } from './stacks'
-import { mapPrs, owners, linkedRepo } from './map-prs'
-export type View = { name: string; bots: string[] | 'all'; repos: string[] | 'all'; needsMeOnly: boolean }
-export const allView: View = { name: '', bots: 'all', repos: 'all', needsMeOnly: false }
-export function selectedBots(filter: View['bots'], bots: { computer: string; name: string }[]) {
-  const keys = new Set(bots.map((b) => botKey(b.computer, b.name)))
-  return new Set(filter === 'all' ? [] : filter.filter((key) => keys.has(key)))
-}
-export const noRepo = 'No repo'
-export function cardRepo(item: Item, mapped: MappedPr[], knownRepos: string[]) {
-  return mapped.find((p) => p.items.includes(item))?.repo ?? linkedRepo(item.text, knownRepos) ?? noRepo
-}
-export function buildBoard(
-  computers: Computer[],
-  prs: PullRequest[],
-  view: View,
-  merged: MergedPr[] = [],
-  sleeps: Record<string, number> = {},
-  now = Date.now(),
-) {
-  const sources = computers.flatMap((c) => (c.source.ok ? [c.source.value] : []))
-  const rosterBots = sources.flatMap((s) => s.bots)
-  const bots = rosterBots.filter((b) => !b.paused)
-  const paused = new Set(rosterBots.filter((b) => b.paused).map((b) => botKey(b.computer, b.name)))
-  const awake = (owner: { computer: string; bot: string }) => !paused.has(botKey(owner.computer, owner.bot))
-  const rawItems = sources.flatMap((s) => s.items)
-  const items = rawItems.filter(awake)
-  const workspaces = sources.flatMap((s) => s.workspaces)
-  const selected = selectedBots(view.bots, bots)
-  const ownedByActive = (row: ReturnType<typeof owners>) =>
-    (!row.items.length && !row.workspaces.length) || [...row.items, ...row.workspaces].some(awake)
-  const allPrs = stackOrder(
-    mapPrs(
-      prs,
-      rawItems.filter((i) => !isClosed(i.status)),
-      workspaces,
-    )
-      .filter(ownedByActive)
-      .map((p) => ({ ...p, items: p.items.filter(awake), workspaces: p.workspaces.filter(awake) })),
-  )
-  const knownRepos = [
-    ...new Set(
-      [
-        ...prs.map((pr) => pr.repo),
-        ...merged.map((pr) => pr.repo),
-        ...workspaces.map((w) => w.remote ?? w.repo),
-      ].filter((repo) => repo.includes('/')),
-    ),
-  ]
-  const repoOf = new Map(items.map((i) => [i, cardRepo(i, allPrs, knownRepos)]))
-  const asleep = (i: Item) => isAsleep(i, sleeps, now)
-  const eligible = items.filter((i) => !isClosed(i.status) || isToday(new Date(i.updated)))
-  const keys = (pr: Pick<(typeof allPrs)[number], 'items' | 'workspaces'>) =>
-    new Set([...pr.items, ...pr.workspaces].map((m) => botKey(m.computer, m.bot)))
-  const history = merged
-    .map((pr) => ({ pr, ownership: owners(pr, rawItems, workspaces) }))
-    .filter((row) => ownedByActive(row.ownership))
-    .map(({ pr, ownership }) => ({ pr, keys: keys(ownership) }))
-  const repos = new Map<string, number>([[noRepo, 0]])
-  for (const repo of [
-    ...eligible.filter((i) => !asleep(i)).map((i) => repoOf.get(i)!),
-    ...allPrs.map((p) => p.repo),
-    ...history.map((h) => h.pr.repo),
-  ])
-    repos.set(repo, (repos.get(repo) ?? 0) + 1)
-  const selectedRepos = new Set(view.repos === 'all' ? [] : view.repos.filter((repo) => repos.has(repo)))
-  const reposFiltered =
-    (view.repos !== 'all' && view.repos.length === 0) || (selectedRepos.size > 0 && selectedRepos.size < repos.size)
-  const acceptsRepo = (repo: string) => !reposFiltered || selectedRepos.has(repo)
-  const visible = (c: string, b: string) => !selected.size || selected.has(botKey(c, b))
-  const itemVisible = (i: Item) =>
-    visible(i.computer, i.bot) && (!view.needsMeOnly || i.status === 'needs_you') && acceptsRepo(repoOf.get(i)!)
-  const sleeping = eligible.filter((i) => itemVisible(i) && asleep(i))
-  const columns = itemLanes.map((status) => ({
-    status,
-    items: eligible
-      .filter((i) => itemLane(i.status) === status && itemVisible(i) && !asleep(i))
-      .sort((a, b) => (status === 'needs_you' ? a.updated - b.updated : b.updated - a.updated)),
-  }))
 
-  const mapped = allPrs.filter(
-    (p) =>
-      acceptsRepo(p.repo) &&
-      (!view.needsMeOnly || !p.draft) &&
-      ((p.how === null && selected.size !== 1) ||
-        [...p.items, ...p.workspaces].some((m) => visible(m.computer, m.bot))),
-  )
-  const active = allPrs.filter((p) => acceptsRepo(p.repo)).map(keys)
-  const roster = bots.map((b) => {
-    const key = botKey(b.computer, b.name)
-    const mine = items.filter((i) => i.computer === b.computer && i.bot === b.name)
-    const count = mine.filter((i) => !isClosed(i.status) && acceptsRepo(repoOf.get(i)!)).length
-    const cards = count + active.filter((set) => set.has(key)).length
-    return {
-      ...b,
-      count,
-      cards,
-      chip:
-        mine.some((i) => !isClosed(i.status)) ||
-        allPrs.some((p) => keys(p).has(key)) ||
-        mine.some((i) => isClosed(i.status) && isToday(new Date(i.updated))) ||
-        history.some((row) => row.keys.has(key) && isToday(new Date(row.pr.mergedAt))),
-    }
-  })
-  return {
-    columns,
-    sleeping,
-    repos,
-    acceptsRepo,
-    reposFiltered,
-    selected,
-    merged: history
-      .filter(
-        ({ pr, keys }) =>
-          !view.needsMeOnly && acceptsRepo(pr.repo) && (selected.size !== 1 || [...keys].some((k) => selected.has(k))),
-      )
-      .map((row) => row.pr),
-    bots: roster,
-    chips: roster.filter((b) => b.chip),
-    computers: computers
-      .filter((c) => !c.source.ok || c.source.value.bots.length || c.warning)
-      .map((c) => ({
-        key: c.key,
-        name: c.name,
-        warning: c.warning,
-        unreachable: !c.source.ok || c.unpaired === true,
-        error: c.source.ok ? null : c.source,
-        count: items.filter((i) => !isClosed(i.status) && i.computer === c.key).length,
-      })),
-    ordered: mapped,
-    ready: mapped.filter((p) => p.how && !p.draft),
-    draft: mapped.filter((p) => p.how && p.draft),
-    unmapped: mapped.filter((p) => !p.how),
+export const DAY = 24 * 60 * 60 * 1000
+
+export function startOfDay(now: number) {
+  const d = new Date(now)
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+/** Earliest close time a range keeps, or null for every closed task. */
+export function rangeStart(range: ClosedRange, now: number): number | null {
+  if (range === 'today') return startOfDay(now)
+  if (range === 'week') return startOfDay(now) - 6 * DAY
+  return null
+}
+
+/** `all`, `automations` (every automation chat) or one chat id. */
+export type ChatFilter = string
+export const matchesChat = (task: Task, filter: ChatFilter) =>
+  filter === 'all' ||
+  (filter === 'automations' ? task.chat?.kind === 'automation' : task.chat?.id === filter)
+
+export interface Chip {
+  id: ChatFilter
+  title: string
+  kind: 'all' | 'home' | 'chat' | 'automations'
+  open: number
+  needsYou: number
+}
+/** All, Home, each chat, then one chip for every automation chat, as Orca lists a bot's chats. */
+export function chips(snapshot: Snapshot): Chip[] {
+  const open = snapshot.tasks.filter((t) => !isClosed(t.status))
+  const count = (f: ChatFilter) => {
+    const list = open.filter((t) => matchesChat(t, f))
+    return { open: list.length, needsYou: list.filter((t) => t.status === 'needs_you').length }
   }
+  const known = new Map(snapshot.chats.map((c) => [c.id, c]))
+  for (const t of snapshot.tasks) if (t.chat && !known.has(t.chat.id)) known.set(t.chat.id, t.chat)
+  const list = [...known.values()]
+  const order = { home: 0, chat: 1, automation: 2 }
+  list.sort((a, b) => order[a.kind] - order[b.kind])
+  const out: Chip[] = [{ id: 'all', title: 'All', kind: 'all', ...count('all') }]
+  for (const c of list)
+    if (c.kind !== 'automation') out.push({ id: c.id, title: c.title, kind: c.kind, ...count(c.id) })
+  if (list.some((c) => c.kind === 'automation'))
+    out.push({ id: 'automations', title: 'Automations', kind: 'automations', ...count('automations') })
+  return out
 }
-export type Board = ReturnType<typeof buildBoard>
 
-export function toggleSelection(selected: Set<string>, all: string[], key: string, solo: boolean) {
-  if (solo) return selected.size === 1 && selected.has(key) ? new Set<string>() : new Set([key])
-  const current = all.filter((id) => selected.has(id))
-  const next = new Set(current.length ? current : all)
-  if (next.has(key)) next.delete(key)
-  else next.add(key)
-  return next.size === all.length ? new Set<string>() : next
+export interface Column {
+  status: OpenStatus | 'closed'
+  tasks: Task[]
+  /** Closed tasks outside the chosen range. */
+  hidden: number
+}
+export function columns(snapshot: Snapshot, filter: ChatFilter, range: ClosedRange, now: number): Column[] {
+  const tasks = snapshot.tasks.filter((t) => matchesChat(t, filter))
+  const out: Column[] = openStatuses.map((status) => {
+    const list = tasks.filter((t) => t.status === status)
+    // Questions oldest first, so the longest wait is on top; everything else newest first.
+    list.sort((a, b) =>
+      snoozed(a, now) !== snoozed(b, now)
+        ? Number(snoozed(a, now)) - Number(snoozed(b, now))
+        : status === 'needs_you'
+          ? a.lastActivityAt - b.lastActivityAt
+          : b.lastActivityAt - a.lastActivityAt,
+    )
+    return { status, tasks: list, hidden: 0 }
+  })
+  const start = rangeStart(range, now)
+  const closed = tasks.filter((t) => isClosed(t.status))
+  const shown = closed.filter((t) => start === null || (t.closedAt ?? t.lastActivityAt) >= start)
+  shown.sort((a, b) => (b.closedAt ?? b.lastActivityAt) - (a.closedAt ?? a.lastActivityAt))
+  out.push({ status: 'closed', tasks: shown, hidden: closed.length - shown.length })
+  return out
+}
+
+export const snoozed = (task: Task, now: number) =>
+  !isClosed(task.status) && task.snoozedUntil !== null && task.snoozedUntil > now
+
+/** Sub-issue progress on a card, as Linear counts sub-issues: finished of all. */
+export function progress(task: Task) {
+  const total = task.workers.length
+  const done = task.workers.filter((w) => w.state === 'completed').length
+  const failed = task.workers.filter((w) => w.state === 'failed' || w.state === 'stopped' || w.neverStarted).length
+  const live = task.workers.filter((w) => isLiveWorker(w.state)).length
+  return { total, done, failed, live }
+}
+
+export type BlockerKind =
+  | 'question'
+  | 'wait'
+  | 'snooze'
+  | 'worker'
+  | 'agent'
+  | 'chat'
+  | 'dependency'
+  | 'gate'
+  | 'human'
+export interface Blocker {
+  kind: BlockerKind
+  /** Who or what the task waits on, short enough for a card. */
+  text: string
+  /** The worker it comes from, for a link in the details. */
+  worker?: string
+}
+
+const waitsForPerson = (a: AgentRow) => a.state === 'blocked' || a.state === 'waiting'
+function blockedAgents(node: WorkspaceNode | null, path: string[] = []): { where: string; agent: AgentRow }[] {
+  if (!node) return []
+  const here = [...path, node.name]
+  return [
+    ...node.agents.filter(waitsForPerson).map((agent) => ({ where: here.join(' › '), agent })),
+    ...node.children.flatMap((c) => blockedAgents(c, here)),
+  ]
+}
+
+/** A failed or stopped worker blocks until the bot reacts: no worker of the same title is newer,
+ *  and no other worker started after it ended. */
+function unanswered(w: Worker, all: Worker[]) {
+  const ended = w.settledAt ?? w.startedAt ?? 0
+  return !all.some(
+    (o) => o !== w && ((o.title === w.title && (o.startedAt ?? 0) >= (w.startedAt ?? 0)) || (o.startedAt ?? 0) > ended),
+  )
+}
+
+/** Everything that holds an open task back, most direct first. Closed tasks have none. */
+export function blockers(task: Task, chatAgents: AgentRow[], now: number): Blocker[] {
+  if (isClosed(task.status)) return []
+  const out: Blocker[] = []
+  if (task.status === 'needs_you')
+    out.push({ kind: 'question', text: task.question?.gist ?? task.question?.text ?? 'Waiting for your answer' })
+  if (task.wait) out.push({ kind: 'wait', text: task.wait.text })
+  else if (task.status === 'waiting') out.push({ kind: 'wait', text: 'Waiting on something outside the bot' })
+  if (snoozed(task, now)) out.push({ kind: 'snooze', text: new Date(task.snoozedUntil!).toISOString() })
+  const chatAgent = task.chat && chatAgents.find((a) => a.chatId === task.chat!.id && waitsForPerson(a))
+  if (chatAgent) out.push({ kind: 'chat', text: task.chat!.title })
+  for (const w of task.workers) {
+    if ((w.state === 'failed' || w.state === 'stopped' || w.neverStarted) && unanswered(w, task.workers))
+      out.push({
+        kind: 'worker',
+        text: `${w.title}${w.reason ? ' — ' + w.reason : w.neverStarted ? ' — never started' : ''}`,
+        worker: w.ref,
+      })
+    if (!isLiveWorker(w.state)) continue
+    for (const { where } of blockedAgents(w.workspace)) out.push({ kind: 'agent', text: where, worker: w.ref })
+    const o = w.orchestration
+    if (!o) continue
+    if (o.waitingOnHuman) out.push({ kind: 'human', text: w.title, worker: w.ref })
+    for (const g of o.gates) out.push({ kind: 'gate', text: g.question, worker: w.ref })
+    for (const d of o.deps)
+      if (d.status !== 'completed' && d.status !== 'done') out.push({ kind: 'dependency', text: d.title, worker: w.ref })
+  }
+  return out
+}
+
+export function needsYou(snapshot: Snapshot) {
+  return snapshot.tasks.filter((t) => t.status === 'needs_you')
+}
+
+/** `orca://bot/<botId>?botItem=<n>`: Orca opens the bot's page on that item, with its question and
+ *  quick replies, on whichever connected computer owns the bot. */
+export function itemLink(botId: string, number: number) {
+  return `orca://bot/${encodeURIComponent(botId)}?botItem=${number}`
 }
