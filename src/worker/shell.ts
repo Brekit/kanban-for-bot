@@ -12,10 +12,18 @@ const LINGER = 90
 export const wrap = (text: string, width = 96) => text.match(new RegExp(`.{1,${width}}`, 'g'))?.join('\n') ?? ''
 const b64 = (text: string) => wrap(Buffer.from(text, 'utf8').toString('base64'))
 
+/** A desktop Orca can stand in for Node.js, when the terminal offers none. */
+export const APP_NODES = [
+  '/Applications/Orca.app/Contents/MacOS/Orca',
+  '$HOME/Applications/Orca.app/Contents/MacOS/Orca',
+]
+
 export interface Target {
   /** The data folder on the server; empty means `$HOME/.orca/kanban-for-bot` there. */
   dir: string
   version: string
+  /** Where else to look for a program that runs JavaScript; `APP_NODES` unless a test says otherwise. */
+  appNodes?: string[]
 }
 
 const preamble = ({ dir, version }: Target) =>
@@ -29,12 +37,18 @@ const preamble = ({ dir, version }: Target) =>
   ].join('\n')
 
 /** Finds a Node.js on the server (Orca's own comes first) and runs the installed `ensure`. */
-const runEnsure = (request: string) => `if [ -f "$F" ]; then
+const runEnsure = (request: string, appNodes: string[]) => `if [ -f "$F" ]; then
 N=""
-P=$(grep -o "pid.: *[0-9]*" "$ORCA_USER_DATA_PATH/orca-runtime.json" 2>/dev/null | head -n 1 | tr -cd 0-9)
+U="$ORCA_USER_DATA_PATH"
+if [ -z "$U" ]; then
+for d in "$HOME/Library/Application Support/orca" "\${XDG_CONFIG_HOME:-$HOME/.config}/orca"; do
+[ -f "$d/orca-runtime.json" ] && U="$d" && break
+done
+fi
+P=$(grep -o "pid.: *[0-9]*" "$U/orca-runtime.json" 2>/dev/null | head -n 1 | tr -cd 0-9)
 E=""
 [ -n "$P" ] && E=$(readlink "/proc/$P/exe" 2>/dev/null || ps -p "$P" -o comm= 2>/dev/null)
-for c in "$ORCA_USER_DATA_PATH"/orcad-artifacts/*/runtimes/node-*/bin/node "$(command -v node)" "$E"; do
+for c in "$U"/orcad-artifacts/*/runtimes/node-*/bin/node "$(command -v node)" "$E" ${appNodes.map((p) => `"${p}"`).join(' ')}; do
 [ -x "$c" ] || continue
 ELECTRON_RUN_AS_NODE=1 "$c" -e "process.exit(parseInt(process.versions.node)>17?0:1)" </dev/null >/dev/null 2>&1 || continue
 N=$c
@@ -45,7 +59,8 @@ else say ${NEED_FILES}; fi`
 
 const command = (body: string) => ` exec sh -c '\n${body}\nsleep ${LINGER}\n'`
 
-export const ensureCommand = (target: Target, request: string) => command(`${preamble(target)}\n${runEnsure(request)}`)
+export const ensureCommand = (target: Target, request: string) =>
+  command(`${preamble(target)}\n${runEnsure(request, target.appNodes ?? APP_NODES)}`)
 
 /** Uploads the server (gzip, base64) in `parts`; the last command unpacks it and runs `ensure`. */
 export function uploadCommands(target: Target, payload: string, partSize: number, request: string): string[] {
@@ -55,6 +70,8 @@ export function uploadCommands(target: Target, payload: string, partSize: number
   return parts.map((part, i) => {
     if (i < parts.length - 1) return command(`${preamble(target)}\n${save(part, i)}\nsay ok`)
     const unpack = 'cat "$A"/part.* | base64 -d | gzip -dc > "$F.tmp" && mv "$F.tmp" "$F"\nrm -f "$A"/part.*'
-    return command(`${preamble(target)}\n${save(part, i)}\n${unpack}\n${runEnsure(request)}`)
+    return command(
+      `${preamble(target)}\n${save(part, i)}\n${unpack}\n${runEnsure(request, target.appNodes ?? APP_NODES)}`,
+    )
   })
 }

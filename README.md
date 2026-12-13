@@ -115,7 +115,7 @@ Other ways:
 
 The page has everything the tab has, plus a list at the top to switch between the bots of that computer. It reads again every 30 seconds.
 
-**Where it runs.** A small Node.js server on the computer the bot lives on, in `~/.orca/kanban-for-bot/`. There is one per computer. It uses Orca's own Node.js where Orca ships one, else `node` (18 or newer) from that computer. Pressing the button again reuses it, and a newer plugin version replaces it. It does not start by itself after that computer restarts: press the button and it is back, on the same port.
+**Where it runs.** A small Node.js server on the computer the bot lives on, in `~/.orca/kanban-for-bot/`. There is one per computer. It uses Orca's own Node.js where Orca ships one, else `node` (18 or newer) from that computer, else on macOS the Orca app itself. Pressing the button again reuses it, and a newer plugin version replaces it. It does not start by itself after that computer restarts: press the button and it is back, on the same port.
 
 **Address.** The server listens on all IPv4 interfaces, on port 47615 or the next free one. The plugin opens the address Orca itself reaches the server at, else one of the server's own, Tailscale first. It checks that the address answers before opening it. If none does, it says so: allow incoming connections on the port in the server's firewall, or put both computers in one network or Tailscale. If the server's Orca runs in a container, publish the board's port from the container as well as Orca's.
 
@@ -130,11 +130,11 @@ The page has everything the tab has, plus a list at the top to switch between th
 
 **Stopping it.** Command palette → **Kanban for Bot: stop the web board** stops it on every computer with bots. Disabling or removing the plugin does **not** stop a running server: stop it first. To remove it completely, then delete `~/.orca/kanban-for-bot/` there.
 
-## Upgrading from 0.2.0
+## Upgrading from 0.2.0 or 0.3.0
 
 On the computer where you use Orca's window (for example a laptop):
 
-1. Settings → Plugins → **Kanban for Bot** → update to 0.3.0, and approve it if Orca asks.
+1. Settings → Plugins → **Kanban for Bot** → update to 0.3.1, and approve it if Orca asks.
 2. Press **Kanban** at the bottom right.
 
 On the server: nothing to install and nothing to type. If the plugin reports that it cannot reach the board, allow incoming TCP on the port it names (usually 47615) in the server's firewall, or use Tailscale. If it reports that there is no Node.js, install Node.js 18 or newer there.
@@ -269,7 +269,8 @@ Common causes:
 
 | Message | What to do |
 | --- | --- |
-| Cannot find the orca command line tool | Set **Orca executable path**, for example `/Applications/Orca.app/Contents/Resources/bin/orca` |
+| Cannot find the orca command line tool | Set **Orca executable path**, for example `/Applications/Orca.app/Contents/Resources/bin/orca`. The setting is about the computer with your Orca window |
+| The orca command line tool does not work on the bot’s computer | On that computer, open a terminal in Orca, check that `orca bot list` runs, then press **Kanban** again |
 | Bot … was not found on this computer or a paired Orca server | Check that the server is paired and connected in Orca |
 | … lists no home folder for … | Open the bot once in Orca, then press the button again |
 | … this computer cannot reach it at … | Allow incoming TCP on the named port in the server's firewall (for a container, publish it), or use one network or Tailscale |
@@ -326,13 +327,19 @@ Common causes:
 - Server Orca stopped: the page and the button say what is wrong.
 - **Open in Orca** from the page, and the `orca://bot/<id>?botItem=<n>` link reaching the right server bot from the paired Orca (the link was handed to Orca directly, not clicked in a system browser).
 
+**Run live on macOS** with 0.3.1 and Orca 1.4.308: two isolated desktop Orcas on one Mac, the bot on the host one, paired over `127.0.0.1`.
+
+- The 0.3.0 failure on a desktop host ("looked in orca"), reproduced with `ORCA_CLI_COMMAND` both unset and `orca`, then fixed by updating over that install.
+- A CLI that cannot reach Orca: the button says so and the board page is not opened.
+- The CLI path disappearing under a running board: the server finds another and keeps serving.
+
 **Run live on Linux** with 0.3.0: the official headless server build (`orca-server-linux-arm64`, 1.4.308) in a Debian 12 container with no system Node.js, paired with an isolated desktop Orca on macOS over the Mac's Tailscale address, with the ports published from the container.
 
 - The button for a newly created bot; the page with its Items; a second press; stop and start again; a container restart and the button again; requests without the key, also from another container to the server's own address.
 - Node.js is taken from the running Orca. With that one unusable, the page and the status bar say that Node.js is missing and what to do.
 - The same with `fish` as the server user's shell, including a fresh install.
 
-**Tested only by automated tests** (45, Vitest, passing on macOS and on Debian arm64): the parsing and board logic, the editor in happy-dom, the worker against a fake CLI, paired-computer scenarios, the server's refusals, and the whole button path through real `bash`, `sh` and `zsh` (also `fish` on Linux) with a fake `orca`.
+**Tested only by automated tests** (61, Vitest, passing on macOS and on Debian arm64): the parsing and board logic, the editor in happy-dom, the worker against a fake CLI, paired-computer scenarios, the server's refusals, and the whole button path through real `bash`, `sh` and `zsh` (also `fish` on Linux) with a fake `orca`.
 
 **Not tested:** Windows, x64 Linux, the Linux desktop packages of Orca, a server firewall, two separate physical computers, a phone, very large histories on a live bot.
 

@@ -5,6 +5,7 @@ import { constants, createPublicKey, publicEncrypt, randomBytes } from 'node:cry
 import { closeSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync, chmodSync } from 'node:fs'
 import { request } from 'node:http'
 import type { EnsureReply, EnsureRequest } from '../core/web'
+import { workingOrca } from '../worker/cli'
 import { machineAddresses, proofOf } from './http'
 import { newId, paths, readJson, readKey, writeJson, type ServerConfig, type ServerState } from './serve'
 
@@ -110,8 +111,15 @@ export async function ensure(req: EnsureRequest, ctx: EnsureContext): Promise<En
     }
     if (!readKey(dir)) writeFileSync(file.key, randomBytes(32).toString('base64url') + '\n', { mode: 0o600 })
     chmodSync(file.key, 0o600)
-    const orca = ctx.env.ORCA_CLI_COMMAND || 'orca'
     const before = readJson<ServerConfig>(file.config)
+    const env = { ...serverEnv(ctx.env), ELECTRON_RUN_AS_NODE: '1' }
+    // Asked for real, from the environment the server will have: a board that cannot read is not opened.
+    let orca: string
+    try {
+      orca = await workingOrca(ctx.env.ORCA_CLI_COMMAND ?? '', env, before?.orca)
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
     writeJson(file.config, {
       orca,
       // The port that worked last time keeps old bookmarks working.
@@ -133,7 +141,7 @@ export async function ensure(req: EnsureRequest, ctx: EnsureContext): Promise<En
       const child = spawn(ctx.execPath, [ctx.script, 'serve', dir, req.version, instance], {
         detached: true,
         stdio: ['ignore', log, log],
-        env: { ...serverEnv(ctx.env), ELECTRON_RUN_AS_NODE: '1' },
+        env,
         cwd: dir,
       })
       child.unref()

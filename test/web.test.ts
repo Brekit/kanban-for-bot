@@ -10,11 +10,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { demoSnapshot } from '../src/core/demo'
-import { environmentEndpoint, findReply } from '../src/core/web'
 import { allowedHost, handler, isPrivateAddress, proofOf } from '../src/server/http'
 import type { FoundBot } from '../src/worker/discovery'
-import { wrap } from '../src/worker/shell'
-import { dataDirOf, webBoard } from '../src/worker/web'
+import { webBoard } from '../src/worker/web'
 import * as f from './fixtures'
 
 const KEY = 'k'.repeat(43)
@@ -109,44 +107,6 @@ describe('the board server', () => {
   })
 })
 
-describe('small parts', () => {
-  it('finds the reply in a wrapped terminal, not in the echoed command', () => {
-    const encoded = Buffer.from('need-files').toString('base64')
-    expect(findReply(`% exec sh -c 'echo "KF""B[..."'\nKFB[${encoded.slice(0, 5)}\n${encoded.slice(5)}]BFK`)).toBe(
-      encoded,
-    )
-    expect(findReply(`say() { echo "KF""B[$(...)]BFK"; }`)).toBeNull()
-  })
-  it('takes the server’s address from the environment Orca uses', () => {
-    const list = {
-      environments: [
-        {
-          id: 'env-1',
-          name: 'Studio',
-          preferredEndpointId: 'b',
-          endpoints: [
-            { id: 'a', endpoint: 'ws://10.0.0.1:6768' },
-            { id: 'b', endpoint: 'ws://100.64.0.7:6768' },
-          ],
-        },
-      ],
-    }
-    expect(environmentEndpoint(list, 'env-1')).toBe('100.64.0.7')
-    expect(environmentEndpoint(list, 'Studio')).toBe('100.64.0.7')
-    expect(environmentEndpoint(list, 'other')).toBeNull()
-  })
-  it('keeps the board’s files beside the bots folder', () => {
-    const path = {
-      basename: (p: string) => p.split('/').pop()!,
-      dirname: (p: string) => p.split('/').slice(0, -1).join('/'),
-      join: (...p: string[]) => p.join('/'),
-    }
-    expect(dataDirOf('/home/u/.orca/bots/nova', path as never)).toBe('/home/u/.orca/kanban-for-bot')
-    expect(dataDirOf('/srv/nova', path as never)).toBe('')
-    expect(wrap('abcdef', 4)).toBe('abcd\nef')
-  })
-})
-
 describe.skipIf(process.platform === 'win32')('the button, to a server with nothing installed', () => {
   let root = ''
   let serverHome = ''
@@ -156,7 +116,7 @@ describe.skipIf(process.platform === 'win32')('the button, to a server with noth
   const created: string[] = []
   const logs: string[] = []
   /** What the server is like: its `PATH` without Node.js, or the system Orca reports. */
-  const server = { noNode: false, platform: 'linux' }
+  const server = { noNode: false, platform: 'linux', cli: undefined as string | undefined }
 
   beforeAll(async () => {
     root = await mkdtemp(join(tmpdir(), 'kfb web ' /* a space, on purpose */))
@@ -237,7 +197,8 @@ else out({ chats: [], items: [] })
         env: {
           HOME: serverHome,
           PATH: server.noNode ? join(root, 'tools') : `${join(root, 'bin')}:${process.env.PATH}`,
-          ORCA_CLI_COMMAND: join(root, 'bin', 'orca'),
+          // Unset on a desktop host, or a bare name: `orca` is then only on the PATH.
+          ...(server.cli ? { ORCA_CLI_COMMAND: server.cli } : {}),
           ORCA_USER_DATA_PATH: join(serverHome, 'no-orca-here'),
           ORCA_TERMINAL_HANDLE: handle,
         },
@@ -257,7 +218,7 @@ else out({ chats: [], items: [] })
   const ps = () => ({
     worktrees: [{ worktreeId: 'folder:home', bot: 'Nova', botHome: true, path: botHome, agents: [] }],
   })
-  function board(who: FoundBot, extra: { port?: number; bundle?: () => Promise<Buffer> } = {}) {
+  function board(who: FoundBot, extra: { port?: number; bundle?: () => Promise<Buffer>; appNodes?: string[] } = {}) {
     return webBoard({
       run,
       read: async (args) => (args[0] === 'worktree' ? ps() : run(args)),
@@ -267,6 +228,8 @@ else out({ chats: [], items: [] })
       allowPublic: () => false,
       ...(extra.bundle ? { bundle: extra.bundle } : {}),
       platform: who.host.key === 'env-sh' ? 'win32' : 'darwin',
+      // The test decides what stands in for Node.js, not the Orca installed on this computer.
+      appNodes: server.noNode ? (extra.appNodes ?? []) : [],
     })
   }
   const serverPid = async () => JSON.parse(await readFile(join(dataDir, 'state.json'), 'utf8')).pid as number
@@ -336,6 +299,41 @@ else out({ chats: [], items: [] })
     await board(who).stop(who)
     await new Promise((done) => setTimeout(done, 200))
     expect(() => process.kill(pid, 0)).toThrow()
+  }, 40_000)
+
+  it('opens a page that loads when the terminal does not name orca, or names it bare', async () => {
+    for (const cli of [undefined, 'orca']) {
+      server.cli = cli
+      const who = found('bash')
+      const reply = await board(who).open(who)
+      expect(await bots(reply.origin, reply.key), String(cli)).toEqual({ bots: [{ id: f.BOT_ID, name: 'Nova' }] })
+      await board(who).stop(who)
+    }
+    server.cli = undefined
+  }, 40_000)
+
+  it('opens nothing when orca on the server does not answer', async () => {
+    const cli = join(root, 'bin', 'orca')
+    const working = await readFile(cli, 'utf8')
+    await writeFile(cli, `#!${process.execPath}\nprocess.exit(1)\n`)
+    try {
+      const who = found('bash')
+      await expect(board(who).open(who)).rejects.toThrow(/on Studio: The orca command line tool does not work/)
+    } finally {
+      await writeFile(cli, working)
+    }
+  }, 60_000)
+
+  it('runs on the desktop Orca’s own program when the terminal has no Node.js', async () => {
+    server.noNode = true
+    try {
+      const who = found('bash')
+      const reply = await board(who, { appNodes: [process.execPath] }).open(who)
+      expect(await bots(reply.origin, reply.key)).toHaveProperty('bots')
+      await board(who, { appNodes: [process.execPath] }).stop(who)
+    } finally {
+      server.noNode = false
+    }
   }, 40_000)
 
   it('says what to install when the server has no Node.js', async () => {

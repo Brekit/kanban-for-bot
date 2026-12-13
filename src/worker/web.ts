@@ -34,6 +34,7 @@ export interface WebOptions {
   /** Overridden in tests. */
   platform?: NodeJS.Platform
   replyTimeoutMs?: number
+  appNodes?: string[]
 }
 
 export interface BoardAddress {
@@ -142,7 +143,7 @@ export function webBoard(o: WebOptions) {
   async function remote(found: FoundBot, request: Omit<EnsureRequest, 'version'>): Promise<EnsureReply> {
     const home = await botHome(o.read, found)
     const { version, payload } = await load()
-    const target = { dir: dataDirOf(home.path, posix), version }
+    const target = { dir: dataDirOf(home.path, posix), version, appNodes: o.appNodes }
     const body = JSON.stringify({ ...request, ...boardFileAt(request, home.path, posix.join), version })
     let answer = await terminal(found, home.workspaceId, ensureCommand(target, body))
     if (answer === NEED_FILES) {

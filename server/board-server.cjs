@@ -2,7 +2,7 @@
 "use strict";
 
 // src/server/main.ts
-var import_node_path3 = require("node:path");
+var import_node_path4 = require("node:path");
 
 // src/core/normalize.ts
 function obj(value) {
@@ -291,10 +291,181 @@ var import_node_crypto3 = require("node:crypto");
 var import_node_fs3 = require("node:fs");
 var import_node_http2 = require("node:http");
 
+// src/worker/cli.ts
+var import_node_child_process = require("node:child_process");
+var import_node_path2 = require("node:path");
+var import_node_util = require("node:util");
+
+// src/worker/find-orca.ts
+var import_node_fs = require("node:fs");
+var import_promises = require("node:fs/promises");
+var import_node_os = require("node:os");
+var import_node_path = require("node:path");
+function searchDirs(env) {
+  const home = env.HOME || (0, import_node_os.homedir)();
+  const config = env.XDG_CONFIG_HOME || (0, import_node_path.join)(home, ".config");
+  const dirs = [
+    ...(env.PATH ?? "").split(import_node_path.delimiter),
+    env.ORCA_CLI_BIN_DIR ?? "",
+    "/Applications/Orca.app/Contents/Resources/bin",
+    (0, import_node_path.join)(home, "Applications/Orca.app/Contents/Resources/bin"),
+    env.ORCA_USER_DATA_PATH ? (0, import_node_path.join)(env.ORCA_USER_DATA_PATH, "cli/bin") : "",
+    (0, import_node_path.join)(config, "orca/cli/bin"),
+    (0, import_node_path.join)(config, "orca/linux-orca-cli-shim"),
+    "/opt/homebrew/bin",
+    "/usr/local/bin"
+  ];
+  return [...new Set(dirs.filter((dir) => (0, import_node_path.isAbsolute)(dir)))];
+}
+async function isExecutable(path) {
+  try {
+    if (!(await (0, import_promises.stat)(path)).isFile()) return false;
+    await (0, import_promises.access)(path, import_node_fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+var isPath = (wanted) => (0, import_node_path.isAbsolute)(wanted) || wanted.includes("/");
+function orcaNames(wanted) {
+  return [...new Set(wanted ? [(0, import_node_path.basename)(wanted), "orca"] : ["orca", "orca-ide"])];
+}
+async function orcaCandidates(wanted, dirs, last = "") {
+  const paths2 = [
+    ...(0, import_node_path.isAbsolute)(wanted) ? [wanted] : [],
+    ...orcaNames(wanted).flatMap((name) => dirs.map((dir) => (0, import_node_path.join)(dir, name))),
+    ...(0, import_node_path.isAbsolute)(last) ? [last] : []
+  ];
+  const found = [];
+  for (const path of new Set(paths2)) if (await isExecutable(path)) found.push(path);
+  return found;
+}
+
+// src/worker/cli.ts
+var execute = (0, import_node_util.promisify)(import_node_child_process.execFile);
+var timeoutMs = 45e3;
+var sessionKeys = ["ORCA_AGENT_SESSION_ID", "ORCA_AGENT_SESSION_SPAWN_TOKEN", "ORCA_BOT_TOOLS_TOKEN"];
+var CliError = class extends Error {
+  constructor(message, command, code = null) {
+    super(message);
+    this.command = command;
+    this.code = code;
+  }
+};
+var resolved = null;
+async function orcaPath(configured) {
+  if (resolved && resolved.configured === configured && await isExecutable(resolved.path)) return resolved.path;
+  const dirs = searchDirs(process.env);
+  const candidates = isPath(configured) ? [configured] : dirs.map((dir) => (0, import_node_path2.join)(dir, configured || "orca"));
+  for (const path of candidates) {
+    if (!await isExecutable(path)) continue;
+    resolved = { configured, path };
+    return path;
+  }
+  throw new CliError(
+    `Cannot find the orca command line tool (looked in ${isPath(configured) ? configured : dirs.join(", ")}). Set its full path in the plugin settings (Orca executable path), for example /Applications/Orca.app/Contents/Resources/bin/orca`,
+    "orca"
+  );
+}
+var UNAVAILABLE = "orca_unavailable";
+async function workingOrca(wanted, env, last = "", budgetMs = 2e4) {
+  const dirs = searchDirs(env);
+  const until = Date.now() + budgetMs;
+  const failed = [];
+  for (const path of await orcaCandidates(wanted, dirs, last)) {
+    const left = until - Date.now();
+    if (left <= 0) break;
+    try {
+      await invoke(path, ["bot", "list"], { env, timeout: Math.min(1e4, left) });
+      return path;
+    } catch (error) {
+      failed.push(`${path}: ${(error instanceof Error ? error.message : String(error)).replace(/\.+\s*$/, "")}`);
+    }
+  }
+  const detail = failed.length ? failed.join("; ") : `looked for ${orcaNames(wanted).join(" and ")} in ${dirs.join(", ")}`;
+  throw new CliError(
+    `The orca command line tool does not work on the bot\u2019s computer. In Orca there, open a terminal, check that "orca bot list" runs, then press the Kanban button again (${detail})`,
+    "orca",
+    UNAVAILABLE
+  );
+}
+function serverOrca(env = process.env) {
+  let known = null;
+  return async (configured) => {
+    if (known && known.configured === configured && await isExecutable(known.path)) return known.path;
+    const path = await workingOrca(configured, env);
+    known = { configured, path };
+    return path;
+  };
+}
+var label = (args) => ["orca", ...args.filter((a) => !a.startsWith("-")).slice(0, 3)].join(" ");
+function runner(configured, log = () => void 0, resolve = orcaPath) {
+  let reported = "";
+  return async (args) => {
+    const command = label(args);
+    if (sessionKeys.some((key) => key in process.env))
+      throw new CliError("The board runs inside a bot session. Open it from the Orca app as yourself.", command);
+    let path;
+    try {
+      path = await resolve(configured());
+    } catch (error) {
+      log(`cli: ${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
+    if (path !== reported) {
+      reported = path;
+      log(`cli: using ${path}`);
+    }
+    try {
+      return await invoke(path, args, { timeout: timeoutMs });
+    } catch (error) {
+      log(`cli: orca ${args.join(" ")} failed: ${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
+  };
+}
+async function invoke(path, args, options) {
+  const command = label(args);
+  let stdout;
+  try {
+    ;
+    ({ stdout } = await execute(path, [...args, "--json"], { ...options, maxBuffer: 64 * 1024 * 1024 }));
+  } catch (error) {
+    const out = error && typeof error === "object" && "stdout" in error ? String(error.stdout) : "";
+    const envelope = parse(out);
+    const message = envelopeError(envelope)?.message ?? (error instanceof Error ? error.message.split("\n").slice(-2).join(" ").trim() : "Command failed");
+    throw new CliError(message, command, envelopeError(envelope)?.code ?? null);
+  }
+  const json = parse(stdout);
+  if (json && typeof json === "object" && "ok" in json && json.ok === true && "result" in json) return json.result;
+  throw new CliError(envelopeError(json)?.message ?? "Invalid Orca response", command, envelopeError(json)?.code);
+}
+function parse(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const first = text.split("\n").find((line) => line.trim().startsWith("{"));
+    try {
+      return first ? JSON.parse(first) : null;
+    } catch {
+      return null;
+    }
+  }
+}
+function envelopeError(json) {
+  if (!json || typeof json !== "object" || !("error" in json)) return null;
+  const e = json.error;
+  if (!e || typeof e !== "object") return null;
+  return {
+    message: "message" in e && typeof e.message === "string" ? e.message : "Orca error",
+    code: "code" in e && typeof e.code === "string" ? e.code : null
+  };
+}
+
 // src/server/http.ts
 var import_node_crypto = require("node:crypto");
 var import_node_net = require("node:net");
-var import_node_os = require("node:os");
+var import_node_os2 = require("node:os");
 var import_node_zlib = require("node:zlib");
 
 // src/core/demo.ts
@@ -487,13 +658,13 @@ function isPrivateAddress(address) {
   return family !== 0 && local.check(plain, family === 4 ? "ipv4" : "ipv6");
 }
 function machineAddresses() {
-  return Object.values((0, import_node_os.networkInterfaces)()).flatMap((list) => list ?? []).filter((a) => !a.internal && a.family === "IPv4" && !a.address.startsWith("169.254.")).map((a) => a.address);
+  return Object.values((0, import_node_os2.networkInterfaces)()).flatMap((list) => list ?? []).filter((a) => !a.internal && a.family === "IPv4" && !a.address.startsWith("169.254.")).map((a) => a.address);
 }
 function allowedHost(header, port, extra) {
   const match = /^(\[[^\]]+\]|[^:]+)(?::(\d+))?$/.exec(header ?? "");
   if (!match || Number(match[2] ?? 80) !== port) return false;
   const name = match[1].replace(/^\[|\]$/g, "").toLowerCase();
-  const own = (0, import_node_os.hostname)().toLowerCase().replace(/\.local$/, "");
+  const own = (0, import_node_os2.hostname)().toLowerCase().replace(/\.local$/, "");
   return ["localhost", "127.0.0.1", "::1", own, own + ".local", ...machineAddresses(), ...extra].map((h) => h.toLowerCase()).includes(name);
 }
 var proofOf = (key, nonce, instance) => (0, import_node_crypto.createHmac)("sha256", key).update(`${nonce}.${instance}`).digest("hex");
@@ -570,108 +741,7 @@ function handler(o) {
 var import_node_crypto2 = require("node:crypto");
 var import_node_fs2 = require("node:fs");
 var import_node_http = require("node:http");
-var import_node_path2 = require("node:path");
-
-// src/worker/cli.ts
-var import_node_child_process = require("node:child_process");
-var import_node_fs = require("node:fs");
-var import_promises = require("node:fs/promises");
-var import_node_os2 = require("node:os");
-var import_node_path = require("node:path");
-var import_node_util = require("node:util");
-var execute = (0, import_node_util.promisify)(import_node_child_process.execFile);
-var timeoutMs = 45e3;
-var sessionKeys = ["ORCA_AGENT_SESSION_ID", "ORCA_AGENT_SESSION_SPAWN_TOKEN", "ORCA_BOT_TOOLS_TOKEN"];
-var CliError = class extends Error {
-  constructor(message, command, code = null) {
-    super(message);
-    this.command = command;
-    this.code = code;
-  }
-};
-var resolved = null;
-async function orcaPath(configured) {
-  if (resolved && resolved.configured === configured) return resolved.path;
-  const config = process.env.XDG_CONFIG_HOME || (0, import_node_path.join)((0, import_node_os2.homedir)(), ".config");
-  const dirs = [
-    ...(process.env.PATH || "").split(import_node_path.delimiter).filter(Boolean),
-    "/Applications/Orca.app/Contents/Resources/bin",
-    (0, import_node_path.join)((0, import_node_os2.homedir)(), "Applications/Orca.app/Contents/Resources/bin"),
-    (0, import_node_path.join)(config, "orca/cli/bin"),
-    (0, import_node_path.join)(config, "orca/linux-orca-cli-shim"),
-    "/opt/homebrew/bin",
-    "/usr/local/bin"
-  ];
-  const candidates = configured ? [configured] : dirs.map((dir) => (0, import_node_path.join)(dir, "orca"));
-  for (const path of candidates) {
-    try {
-      await (0, import_promises.access)(path, import_node_fs.constants.X_OK);
-      resolved = { configured, path };
-      return path;
-    } catch {
-      continue;
-    }
-  }
-  throw new CliError(
-    `Cannot find the orca command line tool (looked in ${configured || [...new Set(dirs)].join(", ")}). Set its full path in the plugin settings (Orca path), for example /Applications/Orca.app/Contents/Resources/bin/orca.`,
-    "orca"
-  );
-}
-var label = (args) => ["orca", ...args.filter((a) => !a.startsWith("-")).slice(0, 3)].join(" ");
-function runner(configured, log = () => void 0) {
-  let reported = "";
-  return async (args) => {
-    const command = label(args);
-    if (sessionKeys.some((key) => key in process.env))
-      throw new CliError("The board runs inside a bot session. Open it from the Orca app as yourself.", command);
-    let path;
-    try {
-      path = await orcaPath(configured());
-    } catch (error) {
-      log(`cli: ${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
-    if (path !== reported) {
-      reported = path;
-      log(`cli: using ${path}`);
-    }
-    let stdout;
-    try {
-      ;
-      ({ stdout } = await execute(path, [...args, "--json"], { timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 }));
-    } catch (error) {
-      const out = error && typeof error === "object" && "stdout" in error ? String(error.stdout) : "";
-      const envelope = parse(out);
-      const message = envelopeError(envelope)?.message ?? (error instanceof Error ? error.message.split("\n").slice(-2).join(" ").trim() : "Command failed");
-      log(`cli: orca ${args.join(" ")} failed: ${message}`);
-      throw new CliError(message, command, envelopeError(envelope)?.code ?? null);
-    }
-    const json = parse(stdout);
-    if (json && typeof json === "object" && "ok" in json && json.ok === true && "result" in json) return json.result;
-    throw new CliError(envelopeError(json)?.message ?? "Invalid Orca response", command, envelopeError(json)?.code);
-  };
-}
-function parse(text) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    const first = text.split("\n").find((line) => line.trim().startsWith("{"));
-    try {
-      return first ? JSON.parse(first) : null;
-    } catch {
-      return null;
-    }
-  }
-}
-function envelopeError(json) {
-  if (!json || typeof json !== "object" || !("error" in json)) return null;
-  const e = json.error;
-  if (!e || typeof e !== "object") return null;
-  return {
-    message: "message" in e && typeof e.message === "string" ? e.message : "Orca error",
-    code: "code" in e && typeof e.code === "string" ? e.code : null
-  };
-}
+var import_node_path3 = require("node:path");
 
 // src/core/model.ts
 var isClosed = (status2) => status2 === "done" || status2 === "canceled";
@@ -818,10 +888,11 @@ function boardData(run, label2, log) {
     try {
       return roster(await read(["bot", "list"], 3e4)).filter((b) => !b.server);
     } catch (error) {
-      throw Error(
-        `Orca on this computer did not answer (${error instanceof Error ? error.message : String(error)}). Check that Orca is running there, then refresh.`,
-        { cause: error }
-      );
+      if (error instanceof CliError && error.code === UNAVAILABLE) throw error;
+      const reason = (error instanceof Error ? error.message : String(error)).replace(/\.+\s*$/, "");
+      throw Error(`Orca on ${label2()} did not answer (${reason}). Check that Orca is running there, then refresh.`, {
+        cause: error
+      });
     }
   }
   return {
@@ -848,11 +919,11 @@ function boardData(run, label2, log) {
 
 // src/server/serve.ts
 var paths = (dir) => ({
-  key: (0, import_node_path2.join)(dir, "key"),
-  config: (0, import_node_path2.join)(dir, "config.json"),
-  state: (0, import_node_path2.join)(dir, "state.json"),
-  log: (0, import_node_path2.join)(dir, "server.log"),
-  lock: (0, import_node_path2.join)(dir, "lock")
+  key: (0, import_node_path3.join)(dir, "key"),
+  config: (0, import_node_path3.join)(dir, "config.json"),
+  state: (0, import_node_path3.join)(dir, "state.json"),
+  log: (0, import_node_path3.join)(dir, "server.log"),
+  lock: (0, import_node_path3.join)(dir, "lock")
 });
 function readJson(path) {
   try {
@@ -880,7 +951,7 @@ async function serve(dir, version, instance, page) {
   const log = (line) => process.stdout.write(`${(/* @__PURE__ */ new Date()).toISOString()} ${line}
 `);
   const data = boardData(
-    runner(() => config()?.orca ?? first.orca, log),
+    runner(() => config()?.orca ?? first.orca, log, serverOrca()),
     () => config()?.label ?? first.label,
     log
   );
@@ -1002,8 +1073,14 @@ async function ensure(req, ctx) {
     }
     if (!readKey(dir)) (0, import_node_fs3.writeFileSync)(file.key, (0, import_node_crypto3.randomBytes)(32).toString("base64url") + "\n", { mode: 384 });
     (0, import_node_fs3.chmodSync)(file.key, 384);
-    const orca = ctx.env.ORCA_CLI_COMMAND || "orca";
     const before = readJson(file.config);
+    const env = { ...serverEnv(ctx.env), ELECTRON_RUN_AS_NODE: "1" };
+    let orca;
+    try {
+      orca = await workingOrca(ctx.env.ORCA_CLI_COMMAND ?? "", env, before?.orca);
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
     writeJson(file.config, {
       orca,
       // The port that worked last time keeps old bookmarks working.
@@ -1024,7 +1101,7 @@ async function ensure(req, ctx) {
       const child = (0, import_node_child_process2.spawn)(ctx.execPath, [ctx.script, "serve", dir, req.version, instance], {
         detached: true,
         stdio: ["ignore", log, log],
-        env: { ...serverEnv(ctx.env), ELECTRON_RUN_AS_NODE: "1" },
+        env,
         cwd: dir
       });
       child.unref();
@@ -1070,7 +1147,7 @@ async function main(argv) {
   try {
     const request2 = JSON.parse(Buffer.from(args.join(""), "base64").toString("utf8"));
     const script = process.argv[1];
-    const dir = (0, import_node_path3.join)((0, import_node_path3.dirname)(script), "..", "..");
+    const dir = (0, import_node_path4.join)((0, import_node_path4.dirname)(script), "..", "..");
     reply = await ensure(request2, { dir, script, env: process.env, execPath: process.execPath });
   } catch (error) {
     reply = { ok: false, error: error instanceof Error ? error.message : String(error) };

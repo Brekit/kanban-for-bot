@@ -1,11 +1,9 @@
 // Runs the `orca` CLI read-only and unwraps its `{ ok, result }` envelope.
 // Adapted from guilatrova/bot-kanban-board (MIT), src/worker/cli.ts.
 import { execFile } from 'node:child_process'
-import { constants } from 'node:fs'
-import { access } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { isExecutable, isPath, orcaCandidates, orcaNames, searchDirs } from './find-orca'
 
 const execute = promisify(execFile)
 const timeoutMs = 45_000
@@ -23,33 +21,62 @@ export class CliError extends Error {
 }
 
 let resolved: { configured: string; path: string } | null = null
+/** The plugin's own `orca`: the setting when it is a path, else its name (or `orca`) searched for. */
 export async function orcaPath(configured: string): Promise<string> {
-  if (resolved && resolved.configured === configured) return resolved.path
-  const config = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
-  const dirs = [
-    ...(process.env.PATH || '').split(delimiter).filter(Boolean),
-    '/Applications/Orca.app/Contents/Resources/bin',
-    join(homedir(), 'Applications/Orca.app/Contents/Resources/bin'),
-    join(config, 'orca/cli/bin'),
-    join(config, 'orca/linux-orca-cli-shim'),
-    '/opt/homebrew/bin',
-    '/usr/local/bin',
-  ]
-  const candidates = configured ? [configured] : dirs.map((dir) => join(dir, 'orca'))
+  if (resolved && resolved.configured === configured && (await isExecutable(resolved.path))) return resolved.path
+  const dirs = searchDirs(process.env)
+  const candidates = isPath(configured) ? [configured] : dirs.map((dir) => join(dir, configured || 'orca'))
   for (const path of candidates) {
-    try {
-      await access(path, constants.X_OK)
-      resolved = { configured, path }
-      return path
-    } catch {
-      continue
-    }
+    if (!(await isExecutable(path))) continue
+    resolved = { configured, path }
+    return path
   }
   throw new CliError(
-    `Cannot find the orca command line tool (looked in ${configured || [...new Set(dirs)].join(', ')}). ` +
-      'Set its full path in the plugin settings (Orca path), for example /Applications/Orca.app/Contents/Resources/bin/orca.',
+    `Cannot find the orca command line tool (looked in ${isPath(configured) ? configured : dirs.join(', ')}). ` +
+      'Set its full path in the plugin settings (Orca executable path), ' +
+      'for example /Applications/Orca.app/Contents/Resources/bin/orca',
     'orca',
   )
+}
+
+export const UNAVAILABLE = 'orca_unavailable'
+
+/** The first `orca` on this computer that really answers from `env`, or why none does. `wanted` is
+ *  what the terminal or the last run named; it may be empty, a bare name, or a path now gone. */
+export async function workingOrca(wanted: string, env: NodeJS.ProcessEnv, last = '', budgetMs = 20_000) {
+  const dirs = searchDirs(env)
+  const until = Date.now() + budgetMs
+  const failed: string[] = []
+  for (const path of await orcaCandidates(wanted, dirs, last)) {
+    const left = until - Date.now()
+    if (left <= 0) break
+    try {
+      await invoke(path, ['bot', 'list'], { env, timeout: Math.min(10_000, left) })
+      return path
+    } catch (error) {
+      failed.push(`${path}: ${(error instanceof Error ? error.message : String(error)).replace(/\.+\s*$/, '')}`)
+    }
+  }
+  const detail = failed.length
+    ? failed.join('; ')
+    : `looked for ${orcaNames(wanted).join(' and ')} in ${dirs.join(', ')}`
+  throw new CliError(
+    'The orca command line tool does not work on the bot’s computer. In Orca there, open a terminal, ' +
+      `check that "orca bot list" runs, then press the Kanban button again (${detail})`,
+    'orca',
+    UNAVAILABLE,
+  )
+}
+
+/** What the board server runs: the path `ensure` wrote, looked for again once it is gone. */
+export function serverOrca(env: NodeJS.ProcessEnv = process.env) {
+  let known: { configured: string; path: string } | null = null
+  return async (configured: string): Promise<string> => {
+    if (known && known.configured === configured && (await isExecutable(known.path))) return known.path
+    const path = await workingOrca(configured, env)
+    known = { configured, path }
+    return path
+  }
 }
 
 export const label = (args: string[]) => ['orca', ...args.filter((a) => !a.startsWith('-')).slice(0, 3)].join(' ')
@@ -57,7 +84,11 @@ export const label = (args: string[]) => ['orca', ...args.filter((a) => !a.start
 export type Runner = (args: string[]) => Promise<unknown>
 
 /** A runner bound to the configured executable; every call adds `--json`. */
-export function runner(configured: () => string, log: (line: string) => void = () => undefined): Runner {
+export function runner(
+  configured: () => string,
+  log: (line: string) => void = () => undefined,
+  resolve: (configured: string) => Promise<string> = orcaPath,
+): Runner {
   let reported = ''
   return async (args) => {
     const command = label(args)
@@ -65,7 +96,7 @@ export function runner(configured: () => string, log: (line: string) => void = (
       throw new CliError('The board runs inside a bot session. Open it from the Orca app as yourself.', command)
     let path: string
     try {
-      path = await orcaPath(configured())
+      path = await resolve(configured())
     } catch (error) {
       log(`cli: ${error instanceof Error ? error.message : String(error)}`)
       throw error
@@ -74,22 +105,31 @@ export function runner(configured: () => string, log: (line: string) => void = (
       reported = path
       log(`cli: using ${path}`)
     }
-    let stdout: string
     try {
-      ;({ stdout } = await execute(path, [...args, '--json'], { timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 }))
+      return await invoke(path, args, { timeout: timeoutMs })
     } catch (error) {
-      const out = error && typeof error === 'object' && 'stdout' in error ? String(error.stdout) : ''
-      const envelope = parse(out)
-      const message =
-        envelopeError(envelope)?.message ??
-        (error instanceof Error ? error.message.split('\n').slice(-2).join(' ').trim() : 'Command failed')
-      log(`cli: orca ${args.join(' ')} failed: ${message}`)
-      throw new CliError(message, command, envelopeError(envelope)?.code ?? null)
+      log(`cli: orca ${args.join(' ')} failed: ${error instanceof Error ? error.message : String(error)}`)
+      throw error
     }
-    const json = parse(stdout)
-    if (json && typeof json === 'object' && 'ok' in json && json.ok === true && 'result' in json) return json.result
-    throw new CliError(envelopeError(json)?.message ?? 'Invalid Orca response', command, envelopeError(json)?.code)
   }
+}
+
+async function invoke(path: string, args: string[], options: { timeout: number; env?: NodeJS.ProcessEnv }) {
+  const command = label(args)
+  let stdout: string
+  try {
+    ;({ stdout } = await execute(path, [...args, '--json'], { ...options, maxBuffer: 64 * 1024 * 1024 }))
+  } catch (error) {
+    const out = error && typeof error === 'object' && 'stdout' in error ? String(error.stdout) : ''
+    const envelope = parse(out)
+    const message =
+      envelopeError(envelope)?.message ??
+      (error instanceof Error ? error.message.split('\n').slice(-2).join(' ').trim() : 'Command failed')
+    throw new CliError(message, command, envelopeError(envelope)?.code ?? null)
+  }
+  const json = parse(stdout)
+  if (json && typeof json === 'object' && 'ok' in json && json.ok === true && 'result' in json) return json.result
+  throw new CliError(envelopeError(json)?.message ?? 'Invalid Orca response', command, envelopeError(json)?.code)
 }
 
 function parse(text: string): unknown {

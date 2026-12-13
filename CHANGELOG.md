@@ -2,6 +2,15 @@
 
 Kanban for Bot (called Bot Task Board before its first public release) is a fork of [Bot Kanban Board](https://github.com/guilatrova/bot-kanban-board) 0.15.3 by Guilherme Latrova. Versions below are this fork's own.
 
+## 0.3.1
+
+- **Fixed: the web board opened but could not be loaded** on a desktop Orca host, with "Cannot find the orca command line tool (looked in orca)". The bare command name `orca` was taken for a file path. The button now finds the full path on the bot's computer — from the terminal's `ORCA_CLI_COMMAND`, else by name on `PATH`, in `ORCA_CLI_BIN_DIR` and in the usual install places — and writes that into the server's `config.json`.
+- **The button checks that `orca` answers** before it starts the server or opens the page. If it does not, the message appears in Orca.
+- **An Orca update that moves the CLI** no longer breaks a running board: the server searches again.
+- A bare name in the **Orca executable path** setting is now searched on `PATH` too.
+- On a macOS host with no Node.js in the terminal and no `ORCA_USER_DATA_PATH`, the button also looks for Orca's data in its default folder and can use the installed Orca app as Node.js.
+- The page's message for a CLI that does not work now says what to do on the bot's computer, not in the plugin settings.
+
 ## 0.3.0
 
 - **Fixed: no board for a new bot on a server.** Orca driven from a paired computer: **Open Kanban for Bot** could not create `Tasks.botboard` in the server bot's home, opened an empty "file not found" tab and logged success. The file is now created on the computer the bot lives on, and a failure to create it is reported.

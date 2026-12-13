@@ -5,7 +5,7 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { PORT_TRIES } from '../core/web'
-import { runner } from '../worker/cli'
+import { runner, serverOrca } from '../worker/cli'
 import { boardData } from './data'
 import { handler } from './http'
 
@@ -57,7 +57,7 @@ export async function serve(dir: string, version: string, instance: string, page
   if (!first) throw Error('No config.json in ' + dir)
   const log = (line: string) => process.stdout.write(`${new Date().toISOString()} ${line}\n`)
   const data = boardData(
-    runner(() => config()?.orca ?? first.orca, log),
+    runner(() => config()?.orca ?? first.orca, log, serverOrca()),
     () => config()?.label ?? first.label,
     log,
   )

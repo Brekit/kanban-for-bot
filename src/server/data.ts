@@ -2,7 +2,7 @@
 // read-only `orca` commands the plugin's editor tab uses.
 import type { ClosedRange, Snapshot } from '../core/model'
 import { roster, type RosterBot } from '../core/normalize'
-import type { Runner } from '../worker/cli'
+import { CliError, UNAVAILABLE, type Runner } from '../worker/cli'
 import { memo, readBot } from '../worker/read-bot'
 import type { BoardData } from './http'
 
@@ -18,11 +18,12 @@ export function boardData(run: Runner, label: () => string, log: (line: string) 
     try {
       return roster(await read(['bot', 'list'], 30_000)).filter((b) => !b.server)
     } catch (error) {
-      throw Error(
-        `Orca on this computer did not answer (${error instanceof Error ? error.message : String(error)}). ` +
-          'Check that Orca is running there, then refresh.',
-        { cause: error },
-      )
+      // A missing CLI already says what to do.
+      if (error instanceof CliError && error.code === UNAVAILABLE) throw error
+      const reason = (error instanceof Error ? error.message : String(error)).replace(/\.+\s*$/, '')
+      throw Error(`Orca on ${label()} did not answer (${reason}). Check that Orca is running there, then refresh.`, {
+        cause: error,
+      })
     }
   }
 
