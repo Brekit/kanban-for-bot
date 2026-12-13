@@ -30,8 +30,7 @@ export function rangeStart(range: ClosedRange, now: number): number | null {
 /** `all`, `automations` (every automation chat) or one chat id. */
 export type ChatFilter = string
 export const matchesChat = (task: Task, filter: ChatFilter) =>
-  filter === 'all' ||
-  (filter === 'automations' ? task.chat?.kind === 'automation' : task.chat?.id === filter)
+  filter === 'all' || (filter === 'automations' ? task.chat?.kind === 'automation' : task.chat?.id === filter)
 
 export interface Chip {
   id: ChatFilter
@@ -100,16 +99,7 @@ export function progress(task: Task) {
   return { total, done, failed, live }
 }
 
-export type BlockerKind =
-  | 'question'
-  | 'wait'
-  | 'snooze'
-  | 'worker'
-  | 'agent'
-  | 'chat'
-  | 'dependency'
-  | 'gate'
-  | 'human'
+export type BlockerKind = 'question' | 'wait' | 'snooze' | 'worker' | 'agent' | 'chat' | 'dependency' | 'gate' | 'human'
 export interface Blocker {
   kind: BlockerKind
   /** Who or what the task waits on, short enough for a card. */
@@ -162,7 +152,8 @@ export function blockers(task: Task, chatAgents: AgentRow[], now: number): Block
     if (o.waitingOnHuman) out.push({ kind: 'human', text: w.title, worker: w.ref })
     for (const g of o.gates) out.push({ kind: 'gate', text: g.question, worker: w.ref })
     for (const d of o.deps)
-      if (d.status !== 'completed' && d.status !== 'done') out.push({ kind: 'dependency', text: d.title, worker: w.ref })
+      if (d.status !== 'completed' && d.status !== 'done')
+        out.push({ kind: 'dependency', text: d.title, worker: w.ref })
   }
   return out
 }

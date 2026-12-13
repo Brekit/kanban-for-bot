@@ -26,4 +26,6 @@ export interface Ctx {
   now: number
   state: ViewState
   act: Actions
+  /** The web page's bot switcher, in place of the bot's name. */
+  picker?: () => HTMLElement
 }

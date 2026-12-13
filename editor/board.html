@@ -12,7 +12,9 @@ src: url(data:font/woff2;base64,d09GMgABAAAAAHLYABQAAAABAQgAAHJiAAEAAAAAAAAAAAAA
 font-weight: 100 900;
 font-display: swap;
 }
-[hidden] { display: none !important; }
+[hidden] {
+display: none !important;
+}
 :root {
 color-scheme: dark;
 --bg: var(--orca-background, #0e1013);
@@ -64,149 +66,856 @@ color-scheme: light;
 --bad-soft: #c0392b14;
 --shadow: 0 18px 50px #1b20302e;
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.4 var(--sans); }
-button { font: inherit; color: inherit; cursor: pointer; }
-.icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.icon.small { width: 12px; height: 12px; }
-.muted { color: var(--dim); }
-#app, .app { height: 100%; }
-.app { display: flex; flex-direction: column; position: relative; overflow: hidden; }
-.top { padding: 10px 14px 8px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
-.top-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
-.bot { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.avatar { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), var(--run)); color: #fff; font-weight: 700; font-size: 12px; }
-.bot-name { font-weight: 650; font-size: 15px; }
-.host { color: var(--dim); font-size: 12px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; }
-.demo-tag { font-size: 11px; color: var(--wait); background: var(--wait-soft); border-radius: 999px; padding: 2px 8px; }
-.spacer { flex: 1; }
-.needs-banner { display: inline-flex; align-items: center; gap: 6px; border: 1px solid color-mix(in srgb, var(--needs) 50%, transparent); background: var(--needs-soft); color: var(--needs); border-radius: 999px; padding: 3px 10px; font-weight: 600; }
-.segmented { display: inline-flex; align-items: center; gap: 2px; background: var(--lane); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
-.seg-label { color: var(--dim); font-size: 12px; padding: 0 6px; }
-.seg { border: 0; background: transparent; border-radius: 6px; padding: 3px 8px; color: var(--dim); }
-.seg[aria-pressed='true'] { background: var(--card); color: var(--fg); box-shadow: 0 1px 2px #0003; }
-.icon-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: transparent; border-radius: 8px; padding: 4px 7px; color: var(--dim); }
-.icon-btn:hover { color: var(--fg); background: var(--raise); }
-.fetched { font-size: 12px; }
-.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
-.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 10px; white-space: nowrap; color: var(--dim); max-width: 280px; }
-.chip:hover { color: var(--fg); }
-.chip[aria-pressed='true'] { color: var(--fg); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
-.chip-title { overflow: hidden; text-overflow: ellipsis; }
-.chip-count { font-variant-numeric: tabular-nums; color: var(--faint); }
-.chip-needs { background: var(--needs); color: #14171b; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 0 6px; }
-.warning { display: flex; gap: 6px; align-items: center; color: var(--needs); font-size: 12px; }
-.board { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px, 1fr); gap: 10px; padding: 10px 14px 14px; overflow-x: auto; min-height: 0; }
-.column { display: flex; flex-direction: column; min-height: 0; background: var(--lane); border-radius: 10px; border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
-.col-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; font-weight: 600; }
-.col-head .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--plan); }
-.col-needs_you .dot { background: var(--needs); box-shadow: 0 0 0 3px var(--needs-soft); }
-.col-in_progress .dot { background: var(--run); }
-.col-waiting .dot { background: var(--wait); }
-.col-closed .dot { background: var(--faint); }
-.col-count { color: var(--faint); font-variant-numeric: tabular-nums; font-weight: 500; }
-.col-body { flex: 1; overflow-y: auto; padding: 4px 8px 10px; display: flex; flex-direction: column; gap: 8px; }
-.empty { color: var(--faint); text-align: center; padding: 18px 0; font-size: 12px; }
-.more-closed { border: 1px dashed var(--line); background: transparent; color: var(--dim); border-radius: 8px; padding: 6px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; transition: border-color 0.12s, background 0.12s; }
-.card:hover { background: var(--card-hover); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
-.card:focus-visible, .card.is-selected { outline: 2px solid var(--accent); outline-offset: -1px; }
-.card.status-needs_you { border-left: 3px solid var(--needs); }
-.card.is-blocked { border-left: 3px solid var(--bad); }
-.card.is-snoozed { opacity: 0.6; }
-.col-closed .card { opacity: 0.85; }
-.card-top { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); min-width: 0; }
-.num { font-family: var(--mono); color: var(--faint); }
-.chat-chip { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--dim); }
-.chat-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
-.age { margin-left: auto; white-space: nowrap; color: var(--faint); }
-.card-title { font-weight: 560; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.blocked-tag { display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; color: var(--bad); background: var(--bad-soft); border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.03em; }
-.blockers { display: flex; flex-direction: column; gap: 3px; }
-.blocker { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; color: var(--dim); }
-.blocker .icon { margin-top: 2px; }
-.blocker span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.blocker-worker, .blocker-agent, .blocker-chat, .blocker-human, .blocker-gate { color: var(--bad); }
-.blocker-wait, .blocker-dependency { color: var(--wait); }
-.blocker-snooze { color: var(--faint); }
-.blocker.more { color: var(--faint); padding-left: 20px; }
-.question { background: var(--needs-soft); border: 1px solid color-mix(in srgb, var(--needs) 35%, transparent); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-.question-text { white-space: pre-wrap; }
-.clamp-4 { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.decision-q { font-size: 12px; color: var(--dim); margin-bottom: 3px; }
-.replies { display: flex; flex-wrap: wrap; gap: 4px; }
-.reply { display: inline-flex; align-items: center; gap: 4px; border: 1px solid color-mix(in srgb, var(--needs) 45%, var(--line)); background: var(--card); border-radius: 999px; padding: 2px 9px; font-size: 12px; }
-.reply.recommended { border-color: var(--needs); font-weight: 600; }
-.reply .icon { width: 11px; height: 11px; color: var(--needs); }
-.answer { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; border: 0; border-radius: 6px; padding: 5px 10px; background: var(--needs); color: #14171b; font-weight: 650; }
-.answer:hover { filter: brightness(1.08); }
-.card-foot { display: flex; align-items: center; gap: 8px; min-height: 18px; }
-.card-foot:empty { display: none; }
-.progress { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 1px 8px 1px 5px; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
-.progress:hover { color: var(--fg); border-color: var(--accent); }
-.progress-bad { color: var(--bad); }
-.progress-live { color: var(--run); }
-.made-by, .closed-tag { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--faint); }
-.closed-tag.canceled { color: var(--faint); text-decoration: line-through; }
-.glyph { width: 14px; height: 14px; flex: none; }
-.glyph .ring { fill: none; stroke: var(--faint); stroke-width: 1.6; }
-.glyph .fill { fill: var(--faint); }
-.glyph .mark { fill: none; stroke: var(--card); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.glyph-working .ring { stroke: var(--run); }
-.glyph-working .fill { fill: var(--run); }
-.glyph-done .ring { stroke: var(--done); }
-.glyph-done .fill { fill: var(--done); }
-.glyph-failed .ring, .glyph-stopped .ring { stroke: var(--bad); }
-.glyph-failed .fill, .glyph-stopped .fill { fill: var(--bad); }
-.glyph-canceled .fill { fill: var(--faint); }
-.glyph-missing .ring, .glyph-unknown .ring { stroke-dasharray: 2 2; }
-.subissues { display: flex; flex-direction: column; border-top: 1px solid var(--line); margin-top: 2px; padding-top: 4px; }
-.sub { display: flex; align-items: center; gap: 7px; border: 0; background: transparent; text-align: left; padding: 4px 2px; border-radius: 5px; min-width: 0; }
-.sub:hover { background: var(--raise); }
-.sub-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
-.sub-kids { display: inline-flex; gap: 2px; align-items: center; color: var(--faint); font-size: 11px; }
-.sub-age { color: var(--faint); font-size: 11px; white-space: nowrap; }
-.sub-empty { color: var(--faint); font-size: 12px; padding: 4px; }
-.ws { padding-left: calc(var(--depth) * 14px); }
-.ws-row { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 2px 0; }
-.ws-name { font-family: var(--mono); font-size: 12px; }
-.agent-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
-.agent-working { background: var(--run); }
-.agent-blocked, .agent-waiting { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
-.drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(460px, 92vw); background: var(--card); border-left: 1px solid var(--line); box-shadow: var(--shadow); overflow-y: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 10px; z-index: 5; }
-.d-head { display: flex; align-items: center; gap: 8px; }
-.crumbs { flex: 1; display: flex; gap: 6px; align-items: center; color: var(--dim); font-size: 12px; min-width: 0; overflow: hidden; white-space: nowrap; }
-.crumbs .sep { color: var(--faint); }
-.d-parent { display: flex; align-items: center; gap: 4px; font-size: 12px; }
-.parent-link { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--raise); border-radius: 6px; padding: 3px 8px; min-width: 0; max-width: 100%; }
-.parent-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.d-title-row { display: flex; align-items: center; gap: 8px; }
-.d-title { margin: 0; font-size: 17px; line-height: 1.3; }
-.d-actions { display: flex; gap: 8px; }
-.pill { font-size: 11px; font-weight: 650; border-radius: 999px; padding: 2px 8px; background: var(--raise); color: var(--dim); }
-.pill.status-needs_you { background: var(--needs-soft); color: var(--needs); }
-.pill.status-in_progress, .pill.worker-working { background: var(--run-soft); color: var(--run); }
-.pill.status-waiting { background: var(--wait-soft); color: var(--wait); }
-.pill.status-done, .pill.worker-done { background: var(--run-soft); color: var(--done); }
-.pill.worker-failed, .pill.worker-stopped { background: var(--bad-soft); color: var(--bad); }
-.d-section h3 { margin: 6px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--faint); }
-.d-text { margin: 0; white-space: pre-wrap; color: var(--fg); overflow-wrap: anywhere; }
-.d-strong { margin: 0 0 4px; font-weight: 600; }
-.d-meta { color: var(--faint); font-size: 11px; margin-top: auto; font-family: var(--mono); overflow-wrap: anywhere; }
-.bar { height: 4px; background: var(--raise); border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
-.bar span { display: block; height: 100%; background: var(--done); }
-.links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.links li { display: flex; gap: 6px; align-items: center; font-size: 12.5px; overflow-wrap: anywhere; }
-.message { height: 100%; display: grid; place-content: center; text-align: center; gap: 10px; color: var(--dim); padding: 24px; }
-.message.failure { max-width: 640px; margin: 0 auto; justify-items: center; }
-.message.failure strong { color: var(--bad); font-size: 15px; }
-.message.failure p { color: var(--fg); overflow-wrap: anywhere; }
-.message.failure .hint { color: var(--dim); font-family: var(--mono); font-size: 12px; }
-.toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; box-shadow: var(--shadow); z-index: 10; max-width: 90vw; }
+* {
+box-sizing: border-box;
+}
+html,
+body {
+margin: 0;
+height: 100%;
+background: var(--bg);
+color: var(--fg);
+font: 13px/1.4 var(--sans);
+}
+button {
+font: inherit;
+color: inherit;
+cursor: pointer;
+}
+.icon {
+width: 14px;
+height: 14px;
+flex: none;
+fill: none;
+stroke: currentColor;
+stroke-width: 2;
+stroke-linecap: round;
+stroke-linejoin: round;
+}
+.icon.small {
+width: 12px;
+height: 12px;
+}
+.muted {
+color: var(--dim);
+}
+#app,
+.app {
+height: 100%;
+}
+.app {
+display: flex;
+flex-direction: column;
+position: relative;
+overflow: hidden;
+}
+.top {
+padding: 10px 14px 8px;
+border-bottom: 1px solid var(--line);
+display: flex;
+flex-direction: column;
+gap: 8px;
+}
+.top-row {
+display: flex;
+align-items: center;
+gap: 10px;
+flex-wrap: wrap;
+min-width: 0;
+}
+.bot {
+display: flex;
+align-items: center;
+gap: 8px;
+min-width: 0;
+}
+.avatar {
+width: 24px;
+height: 24px;
+border-radius: 6px;
+display: grid;
+place-items: center;
+background: linear-gradient(135deg, var(--accent), var(--run));
+color: #fff;
+font-weight: 700;
+font-size: 12px;
+}
+.bot-name {
+font-weight: 650;
+font-size: 15px;
+}
+.host {
+color: var(--dim);
+font-size: 12px;
+padding: 1px 6px;
+border: 1px solid var(--line);
+border-radius: 999px;
+}
+.demo-tag {
+font-size: 11px;
+color: var(--wait);
+background: var(--wait-soft);
+border-radius: 999px;
+padding: 2px 8px;
+}
+.spacer {
+flex: 1;
+}
+.needs-banner {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+border: 1px solid color-mix(in srgb, var(--needs) 50%, transparent);
+background: var(--needs-soft);
+color: var(--needs);
+border-radius: 999px;
+padding: 3px 10px;
+font-weight: 600;
+}
+.segmented {
+display: inline-flex;
+align-items: center;
+gap: 2px;
+background: var(--lane);
+border: 1px solid var(--line);
+border-radius: 8px;
+padding: 2px;
+}
+.seg-label {
+color: var(--dim);
+font-size: 12px;
+padding: 0 6px;
+}
+.seg {
+border: 0;
+background: transparent;
+border-radius: 6px;
+padding: 3px 8px;
+color: var(--dim);
+}
+.seg[aria-pressed='true'] {
+background: var(--card);
+color: var(--fg);
+box-shadow: 0 1px 2px #0003;
+}
+.icon-btn {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+border: 1px solid var(--line);
+background: transparent;
+border-radius: 8px;
+padding: 4px 7px;
+color: var(--dim);
+}
+.icon-btn:hover {
+color: var(--fg);
+background: var(--raise);
+}
+.fetched {
+font-size: 12px;
+}
+.chips {
+display: flex;
+gap: 6px;
+overflow-x: auto;
+padding-bottom: 2px;
+scrollbar-width: thin;
+}
+.chip {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+border: 1px solid var(--line);
+background: var(--card);
+border-radius: 999px;
+padding: 4px 10px;
+white-space: nowrap;
+color: var(--dim);
+max-width: 280px;
+}
+.chip:hover {
+color: var(--fg);
+}
+.chip[aria-pressed='true'] {
+color: var(--fg);
+border-color: var(--accent);
+background: color-mix(in srgb, var(--accent) 14%, var(--card));
+}
+.chip-title {
+overflow: hidden;
+text-overflow: ellipsis;
+}
+.chip-count {
+font-variant-numeric: tabular-nums;
+color: var(--faint);
+}
+.chip-needs {
+background: var(--needs);
+color: #14171b;
+border-radius: 999px;
+font-size: 11px;
+font-weight: 700;
+padding: 0 6px;
+}
+.warning {
+display: flex;
+gap: 6px;
+align-items: center;
+color: var(--needs);
+font-size: 12px;
+}
+.board {
+flex: 1;
+display: grid;
+grid-auto-flow: column;
+grid-auto-columns: minmax(260px, 1fr);
+gap: 10px;
+padding: 10px 14px 14px;
+overflow-x: auto;
+min-height: 0;
+}
+.column {
+display: flex;
+flex-direction: column;
+min-height: 0;
+background: var(--lane);
+border-radius: 10px;
+border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+.col-head {
+display: flex;
+align-items: center;
+gap: 8px;
+padding: 10px 12px 6px;
+font-weight: 600;
+}
+.col-head .dot {
+width: 8px;
+height: 8px;
+border-radius: 50%;
+background: var(--plan);
+}
+.col-needs_you .dot {
+background: var(--needs);
+box-shadow: 0 0 0 3px var(--needs-soft);
+}
+.col-in_progress .dot {
+background: var(--run);
+}
+.col-waiting .dot {
+background: var(--wait);
+}
+.col-closed .dot {
+background: var(--faint);
+}
+.col-count {
+color: var(--faint);
+font-variant-numeric: tabular-nums;
+font-weight: 500;
+}
+.col-body {
+flex: 1;
+overflow-y: auto;
+padding: 4px 8px 10px;
+display: flex;
+flex-direction: column;
+gap: 8px;
+}
+.empty {
+color: var(--faint);
+text-align: center;
+padding: 18px 0;
+font-size: 12px;
+}
+.more-closed {
+border: 1px dashed var(--line);
+background: transparent;
+color: var(--dim);
+border-radius: 8px;
+padding: 6px;
+}
+.card {
+background: var(--card);
+border: 1px solid var(--line);
+border-radius: var(--r);
+padding: 9px 10px;
+display: flex;
+flex-direction: column;
+gap: 6px;
+cursor: pointer;
+transition:
+border-color 0.12s,
+background 0.12s;
+}
+.card:hover {
+background: var(--card-hover);
+border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+.card:focus-visible,
+.card.is-selected {
+outline: 2px solid var(--accent);
+outline-offset: -1px;
+}
+.card.status-needs_you {
+border-left: 3px solid var(--needs);
+}
+.card.is-blocked {
+border-left: 3px solid var(--bad);
+}
+.card.is-snoozed {
+opacity: 0.6;
+}
+.col-closed .card {
+opacity: 0.85;
+}
+.card-top {
+display: flex;
+align-items: center;
+gap: 6px;
+font-size: 12px;
+color: var(--dim);
+min-width: 0;
+}
+.num {
+font-family: var(--mono);
+color: var(--faint);
+}
+.chat-chip {
+display: inline-flex;
+align-items: center;
+gap: 4px;
+min-width: 0;
+color: var(--dim);
+}
+.chat-chip span {
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+max-width: 150px;
+}
+.age {
+margin-left: auto;
+white-space: nowrap;
+color: var(--faint);
+}
+.card-title {
+font-weight: 560;
+line-height: 1.35;
+display: -webkit-box;
+-webkit-line-clamp: 3;
+-webkit-box-orient: vertical;
+overflow: hidden;
+}
+.blocked-tag {
+display: inline-flex;
+align-self: flex-start;
+align-items: center;
+gap: 4px;
+color: var(--bad);
+background: var(--bad-soft);
+border-radius: 4px;
+padding: 1px 6px;
+font-size: 11px;
+font-weight: 650;
+text-transform: uppercase;
+letter-spacing: 0.03em;
+}
+.blockers {
+display: flex;
+flex-direction: column;
+gap: 3px;
+}
+.blocker {
+display: flex;
+gap: 6px;
+align-items: flex-start;
+font-size: 12px;
+color: var(--dim);
+}
+.blocker .icon {
+margin-top: 2px;
+}
+.blocker span {
+overflow: hidden;
+display: -webkit-box;
+-webkit-line-clamp: 2;
+-webkit-box-orient: vertical;
+}
+.blocker-worker,
+.blocker-agent,
+.blocker-chat,
+.blocker-human,
+.blocker-gate {
+color: var(--bad);
+}
+.blocker-wait,
+.blocker-dependency {
+color: var(--wait);
+}
+.blocker-snooze {
+color: var(--faint);
+}
+.blocker.more {
+color: var(--faint);
+padding-left: 20px;
+}
+.question {
+background: var(--needs-soft);
+border: 1px solid color-mix(in srgb, var(--needs) 35%, transparent);
+border-radius: 6px;
+padding: 8px;
+display: flex;
+flex-direction: column;
+gap: 6px;
+}
+.question-text {
+white-space: pre-wrap;
+}
+.clamp-4 {
+display: -webkit-box;
+-webkit-line-clamp: 4;
+-webkit-box-orient: vertical;
+overflow: hidden;
+}
+.decision-q {
+font-size: 12px;
+color: var(--dim);
+margin-bottom: 3px;
+}
+.replies {
+display: flex;
+flex-wrap: wrap;
+gap: 4px;
+}
+.reply {
+display: inline-flex;
+align-items: center;
+gap: 4px;
+border: 1px solid color-mix(in srgb, var(--needs) 45%, var(--line));
+background: var(--card);
+border-radius: 999px;
+padding: 2px 9px;
+font-size: 12px;
+}
+.reply.recommended {
+border-color: var(--needs);
+font-weight: 600;
+}
+.reply .icon {
+width: 11px;
+height: 11px;
+color: var(--needs);
+}
+.answer {
+display: inline-flex;
+align-self: flex-start;
+align-items: center;
+gap: 6px;
+border: 0;
+border-radius: 6px;
+padding: 5px 10px;
+background: var(--needs);
+color: #14171b;
+font-weight: 650;
+}
+.answer:hover {
+filter: brightness(1.08);
+}
+.card-foot {
+display: flex;
+align-items: center;
+gap: 8px;
+min-height: 18px;
+}
+.card-foot:empty {
+display: none;
+}
+.progress {
+display: inline-flex;
+align-items: center;
+gap: 5px;
+border: 1px solid var(--line);
+background: transparent;
+border-radius: 999px;
+padding: 1px 8px 1px 5px;
+font-size: 12px;
+color: var(--dim);
+font-variant-numeric: tabular-nums;
+}
+.progress:hover {
+color: var(--fg);
+border-color: var(--accent);
+}
+.progress-bad {
+color: var(--bad);
+}
+.progress-live {
+color: var(--run);
+}
+.made-by,
+.closed-tag {
+display: inline-flex;
+gap: 4px;
+align-items: center;
+font-size: 12px;
+color: var(--faint);
+}
+.closed-tag.canceled {
+color: var(--faint);
+text-decoration: line-through;
+}
+.glyph {
+width: 14px;
+height: 14px;
+flex: none;
+}
+.glyph .ring {
+fill: none;
+stroke: var(--faint);
+stroke-width: 1.6;
+}
+.glyph .fill {
+fill: var(--faint);
+}
+.glyph .mark {
+fill: none;
+stroke: var(--card);
+stroke-width: 1.8;
+stroke-linecap: round;
+stroke-linejoin: round;
+}
+.glyph-working .ring {
+stroke: var(--run);
+}
+.glyph-working .fill {
+fill: var(--run);
+}
+.glyph-done .ring {
+stroke: var(--done);
+}
+.glyph-done .fill {
+fill: var(--done);
+}
+.glyph-failed .ring,
+.glyph-stopped .ring {
+stroke: var(--bad);
+}
+.glyph-failed .fill,
+.glyph-stopped .fill {
+fill: var(--bad);
+}
+.glyph-canceled .fill {
+fill: var(--faint);
+}
+.glyph-missing .ring,
+.glyph-unknown .ring {
+stroke-dasharray: 2 2;
+}
+.subissues {
+display: flex;
+flex-direction: column;
+border-top: 1px solid var(--line);
+margin-top: 2px;
+padding-top: 4px;
+}
+.sub {
+display: flex;
+align-items: center;
+gap: 7px;
+border: 0;
+background: transparent;
+text-align: left;
+padding: 4px 2px;
+border-radius: 5px;
+min-width: 0;
+}
+.sub:hover {
+background: var(--raise);
+}
+.sub-title {
+flex: 1;
+min-width: 0;
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+font-size: 12.5px;
+}
+.sub-kids {
+display: inline-flex;
+gap: 2px;
+align-items: center;
+color: var(--faint);
+font-size: 11px;
+}
+.sub-age {
+color: var(--faint);
+font-size: 11px;
+white-space: nowrap;
+}
+.sub-empty {
+color: var(--faint);
+font-size: 12px;
+padding: 4px;
+}
+.ws {
+padding-left: calc(var(--depth) * 14px);
+}
+.ws-row {
+display: flex;
+align-items: center;
+gap: 6px;
+font-size: 12.5px;
+padding: 2px 0;
+}
+.ws-name {
+font-family: var(--mono);
+font-size: 12px;
+}
+.agent-dot {
+width: 8px;
+height: 8px;
+border-radius: 50%;
+background: var(--faint);
+}
+.agent-working {
+background: var(--run);
+}
+.agent-blocked,
+.agent-waiting {
+background: var(--bad);
+box-shadow: 0 0 0 3px var(--bad-soft);
+}
+.drawer {
+position: absolute;
+top: 0;
+right: 0;
+bottom: 0;
+width: min(460px, 92vw);
+background: var(--card);
+border-left: 1px solid var(--line);
+box-shadow: var(--shadow);
+overflow-y: auto;
+padding: 12px 16px 24px;
+display: flex;
+flex-direction: column;
+gap: 10px;
+z-index: 5;
+}
+.d-head {
+display: flex;
+align-items: center;
+gap: 8px;
+}
+.crumbs {
+flex: 1;
+display: flex;
+gap: 6px;
+align-items: center;
+color: var(--dim);
+font-size: 12px;
+min-width: 0;
+overflow: hidden;
+white-space: nowrap;
+}
+.crumbs .sep {
+color: var(--faint);
+}
+.d-parent {
+display: flex;
+align-items: center;
+gap: 4px;
+font-size: 12px;
+}
+.parent-link {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+border: 1px solid var(--line);
+background: var(--raise);
+border-radius: 6px;
+padding: 3px 8px;
+min-width: 0;
+max-width: 100%;
+}
+.parent-link span {
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+}
+.d-title-row {
+display: flex;
+align-items: center;
+gap: 8px;
+}
+.d-title {
+margin: 0;
+font-size: 17px;
+line-height: 1.3;
+}
+.d-actions {
+display: flex;
+gap: 8px;
+}
+.pill {
+font-size: 11px;
+font-weight: 650;
+border-radius: 999px;
+padding: 2px 8px;
+background: var(--raise);
+color: var(--dim);
+}
+.pill.status-needs_you {
+background: var(--needs-soft);
+color: var(--needs);
+}
+.pill.status-in_progress,
+.pill.worker-working {
+background: var(--run-soft);
+color: var(--run);
+}
+.pill.status-waiting {
+background: var(--wait-soft);
+color: var(--wait);
+}
+.pill.status-done,
+.pill.worker-done {
+background: var(--run-soft);
+color: var(--done);
+}
+.pill.worker-failed,
+.pill.worker-stopped {
+background: var(--bad-soft);
+color: var(--bad);
+}
+.d-section h3 {
+margin: 6px 0 6px;
+font-size: 11px;
+text-transform: uppercase;
+letter-spacing: 0.05em;
+color: var(--faint);
+}
+.d-text {
+margin: 0;
+white-space: pre-wrap;
+color: var(--fg);
+overflow-wrap: anywhere;
+}
+.d-strong {
+margin: 0 0 4px;
+font-weight: 600;
+}
+.d-meta {
+color: var(--faint);
+font-size: 11px;
+margin-top: auto;
+font-family: var(--mono);
+overflow-wrap: anywhere;
+}
+.bar {
+height: 4px;
+background: var(--raise);
+border-radius: 4px;
+overflow: hidden;
+margin-bottom: 6px;
+}
+.bar span {
+display: block;
+height: 100%;
+background: var(--done);
+}
+.links {
+list-style: none;
+margin: 0;
+padding: 0;
+display: flex;
+flex-direction: column;
+gap: 4px;
+}
+.links li {
+display: flex;
+gap: 6px;
+align-items: center;
+font-size: 12.5px;
+overflow-wrap: anywhere;
+}
+.message {
+height: 100%;
+display: grid;
+place-content: center;
+text-align: center;
+gap: 10px;
+color: var(--dim);
+padding: 24px;
+}
+.message.failure {
+max-width: 640px;
+margin: 0 auto;
+justify-items: center;
+}
+.message.failure strong {
+color: var(--bad);
+font-size: 15px;
+}
+.message.failure p {
+color: var(--fg);
+overflow-wrap: anywhere;
+}
+.message.failure .hint {
+color: var(--dim);
+font-family: var(--mono);
+font-size: 12px;
+}
+.toast {
+position: fixed;
+bottom: 14px;
+left: 50%;
+transform: translateX(-50%);
+background: var(--raise);
+color: var(--fg);
+border: 1px solid var(--line);
+border-radius: 8px;
+padding: 8px 12px;
+box-shadow: var(--shadow);
+z-index: 10;
+max-width: 90vw;
+}
 @media (max-width: 720px) {
-.board { grid-auto-flow: row; grid-auto-columns: auto; overflow-y: auto; }
-.column { min-height: auto; }
-.col-body { overflow: visible; }
+.board {
+grid-auto-flow: row;
+grid-auto-columns: auto;
+overflow-y: auto;
+}
+.column {
+min-height: auto;
+}
+.col-body {
+overflow: visible;
+}
+}
+.bot-picker {
+font: 650 15px var(--sans);
+color: var(--fg);
+background: var(--card);
+border: 1px solid var(--line);
+border-radius: var(--r);
+padding: 3px 8px;
+max-width: 60vw;
+}
+.offline {
+position: fixed;
+left: 50%;
+bottom: 16px;
+transform: translateX(-50%);
+width: max-content;
+max-width: calc(100vw - 32px);
+background: var(--card);
+border: 1px solid var(--bad);
+color: var(--fg);
+border-radius: var(--r);
+padding: 10px 14px;
+box-shadow: var(--shadow);
+z-index: 30;
 }
 </style>
 </head>
@@ -281,6 +990,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
     started: "started",
     settled: "ended",
     loading: "Reading the board\u2026",
+    pickBot: "Bot",
+    noKey: "This link has no valid key. Open the board with the Kanban button in Orca.",
+    serverGone: "The board server is not answering. Press the Kanban button in Orca again: it starts the server anew.",
+    noBots: "There are no bots on this server.",
+    opening: "Opening Orca\u2026 If nothing happens, allow your browser to open Orca.",
+    demoNoOpen: "Demo data: there is nothing to open in Orca.",
+    webHint: "Press the Kanban button in Orca to try again. Server log: ~/.orca/kanban-for-bot/server.log",
     loadFailed: "The board could not be loaded",
     logsHint: "Details: orca plugin logs brekit.kanban-for-bot (installed from a folder: local.kanban-for-bot)"
   };
@@ -327,12 +1043,33 @@ button { font: inherit; color: inherit; cursor: pointer; }
     started: "\u043D\u0430\u0447\u0430\u0442",
     settled: "\u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D",
     loading: "\u0427\u0438\u0442\u0430\u044E \u0434\u043E\u0441\u043A\u0443\u2026",
+    pickBot: "\u0411\u043E\u0442",
+    noKey: "\u0412 \u044D\u0442\u043E\u0439 \u0441\u0441\u044B\u043B\u043A\u0435 \u043D\u0435\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u044E\u0449\u0435\u0433\u043E \u043A\u043B\u044E\u0447\u0430. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0434\u043E\u0441\u043A\u0443 \u043A\u043D\u043E\u043F\u043A\u043E\u0439 Kanban \u0432 Orca.",
+    serverGone: "\u0421\u0435\u0440\u0432\u0435\u0440 \u0434\u043E\u0441\u043A\u0438 \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 Kanban \u0432 Orca \u0435\u0449\u0451 \u0440\u0430\u0437: \u043E\u043D\u0430 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442 \u0441\u0435\u0440\u0432\u0435\u0440 \u0437\u0430\u043D\u043E\u0432\u043E.",
+    noBots: "\u041D\u0430 \u044D\u0442\u043E\u043C \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u043D\u0435\u0442 \u0431\u043E\u0442\u043E\u0432.",
+    opening: "\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u044E Orca\u2026 \u0415\u0441\u043B\u0438 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043F\u0440\u043E\u0438\u0441\u0445\u043E\u0434\u0438\u0442, \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0443 \u043E\u0442\u043A\u0440\u044B\u0442\u044C Orca.",
+    demoNoOpen: "\u0414\u0435\u043C\u043E-\u0434\u0430\u043D\u043D\u044B\u0435: \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0442\u044C \u0432 Orca \u043D\u0435\u0447\u0435\u0433\u043E.",
+    webHint: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 Kanban \u0432 Orca, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C. \u0416\u0443\u0440\u043D\u0430\u043B \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435: ~/.orca/kanban-for-bot/server.log",
     loadFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0434\u043E\u0441\u043A\u0443",
     logsHint: "\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u043E\u0441\u0442\u0438: orca plugin logs brekit.kanban-for-bot (\u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D \u0438\u0437 \u043F\u0430\u043F\u043A\u0438: local.kanban-for-bot)"
   };
   var workerStates = {
-    en: { working: "working", completed: "completed", failed: "failed", stopped: "stopped", unknown: "unknown", missing: "missing" },
-    ru: { working: "\u0432 \u0440\u0430\u0431\u043E\u0442\u0435", completed: "\u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D", failed: "\u0443\u043F\u0430\u043B", stopped: "\u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D", unknown: "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E", missing: "\u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D" }
+    en: {
+      working: "working",
+      completed: "completed",
+      failed: "failed",
+      stopped: "stopped",
+      unknown: "unknown",
+      missing: "missing"
+    },
+    ru: {
+      working: "\u0432 \u0440\u0430\u0431\u043E\u0442\u0435",
+      completed: "\u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D",
+      failed: "\u0443\u043F\u0430\u043B",
+      stopped: "\u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D",
+      unknown: "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E",
+      missing: "\u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D"
+    }
   };
   var workerStateWord = (w, state) => workerStates[w === ru ? "ru" : "en"][state];
   function words(locale) {
@@ -439,7 +1176,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
       if (o.waitingOnHuman) out.push({ kind: "human", text: w.title, worker: w.ref });
       for (const g of o.gates) out.push({ kind: "gate", text: g.question, worker: w.ref });
       for (const d of o.deps)
-        if (d.status !== "completed" && d.status !== "done") out.push({ kind: "dependency", text: d.title, worker: w.ref });
+        if (d.status !== "completed" && d.status !== "done")
+          out.push({ kind: "dependency", text: d.title, worker: w.ref });
     }
     return out;
   }
@@ -526,7 +1264,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
       dot.setAttribute("class", "fill");
       svg.appendChild(dot);
       const mark = document.createElementNS(ns, "path");
-      mark.setAttribute("d", kind === "failed" || kind === "canceled" || kind === "stopped" ? "M5.5 5.5l5 5M10.5 5.5l-5 5" : "M5 8.2l2 2 4-4.2");
+      mark.setAttribute(
+        "d",
+        kind === "failed" || kind === "canceled" || kind === "stopped" ? "M5.5 5.5l5 5M10.5 5.5l-5 5" : "M5 8.2l2 2 4-4.2"
+      );
       mark.setAttribute("class", "mark");
       svg.appendChild(mark);
     }
@@ -554,7 +1295,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
   function chatChip(task, w) {
     if (!task.chat) return null;
     const name = task.chat.kind === "home" ? "home" : task.chat.kind === "automation" ? "bolt" : "chat";
-    return h("span.chat-chip", { title: w.chatLabel + ": " + task.chat.title }, icon(name), h("span", null, task.chat.title));
+    return h(
+      "span.chat-chip",
+      { title: w.chatLabel + ": " + task.chat.title },
+      icon(name),
+      h("span", null, task.chat.title)
+    );
   }
   var blockerIcon = {
     question: "question",
@@ -730,7 +1476,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
         null,
         h("span.num", null, "#" + task.number),
         chatChip(task, ctx.w),
-        h("span.age", { title: when(task.lastActivityAt, ctx.locale) }, ago(isClosed(task.status) ? task.closedAt ?? task.lastActivityAt : task.lastActivityAt, ctx.now, ctx.locale))
+        h(
+          "span.age",
+          { title: when(task.lastActivityAt, ctx.locale) },
+          ago(isClosed(task.status) ? task.closedAt ?? task.lastActivityAt : task.lastActivityAt, ctx.now, ctx.locale)
+        )
       ),
       h("div.card-title", null, task.title),
       extra.length ? h("div.blocked-tag", null, icon("block"), ctx.w.blocked) : null,
@@ -754,7 +1504,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
     return h(
       "div.d-head",
       null,
-      h("nav.crumbs", { "aria-label": "breadcrumb" }, crumbs.flatMap((c, i) => i ? [h("span.sep", null, "\u203A"), c] : [c])),
+      h(
+        "nav.crumbs",
+        { "aria-label": "breadcrumb" },
+        crumbs.flatMap((c, i) => i ? [h("span.sep", null, "\u203A"), c] : [c])
+      ),
       h("button.icon-btn", { type: "button", title: "Close", onclick: () => ctx.act.close() }, icon("close"))
     );
   }
@@ -787,7 +1541,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
       task.closeNote ? section(statusWord(ctx.w, task.status), para(task.closeNote)) : null,
       section(
         `${ctx.w.workers} \xB7 ${p.done}/${p.total}`,
-        p.total ? h("div.bar", { role: "progressbar", "aria-valuenow": p.done, "aria-valuemax": p.total }, h("span", { style: `width:${100 * p.done / p.total}%` })) : null,
+        p.total ? h(
+          "div.bar",
+          { role: "progressbar", "aria-valuenow": p.done, "aria-valuemax": p.total },
+          h("span", { style: `width:${100 * p.done / p.total}%` })
+        ) : null,
         subIssues(task, ctx)
       ),
       task.links.length ? section(
@@ -796,12 +1554,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
           "ul.links",
           null,
           task.links.map(
-            (l) => h("li", null, icon(l.kind === "automation" ? "bolt" : "link"), h("span", null, l.label ?? l.ref.replace(/^url:/, "")), l.kind === "automation" ? h("span.muted", null, l.active ? " \xB7 on" : " \xB7 off") : null)
+            (l) => h(
+              "li",
+              null,
+              icon(l.kind === "automation" ? "bolt" : "link"),
+              h("span", null, l.label ?? l.ref.replace(/^url:/, "")),
+              l.kind === "automation" ? h("span.muted", null, l.active ? " \xB7 on" : " \xB7 off") : null
+            )
           )
         )
       ) : null,
       task.madeBy ? section(ctx.w.madeBy, para(task.madeBy.name ?? task.madeBy.botId)) : null,
-      h("div.d-meta", null, `#${task.number} \xB7 ${when(task.createdAt, ctx.locale)} \u2192 ${when(task.closedAt ?? task.lastActivityAt, ctx.locale)}`)
+      h(
+        "div.d-meta",
+        null,
+        `#${task.number} \xB7 ${when(task.createdAt, ctx.locale)} \u2192 ${when(task.closedAt ?? task.lastActivityAt, ctx.locale)}`
+      )
     ];
   }
   function workerView(task, w, ctx) {
@@ -809,15 +1577,28 @@ button { font: inherit; color: inherit; cursor: pointer; }
     const parentLink = h(
       "button.parent-link",
       { type: "button", onclick: () => ctx.act.select(task.number) },
-      statusGlyph(task.status === "done" ? "done" : task.status === "canceled" ? "canceled" : "working", task.status === "done" || task.status === "canceled" ? 1 : 0.5),
+      statusGlyph(
+        task.status === "done" ? "done" : task.status === "canceled" ? "canceled" : "working",
+        task.status === "done" || task.status === "canceled" ? 1 : 0.5
+      ),
       h("span", null, `#${task.number} ${task.title}`)
     );
     return [
       head(ctx, [ctx.snapshot.bot.name, "#" + task.number, ctx.w.workers]),
       h("div.d-parent", null, h("span.muted", null, ctx.w.parent + ": "), parentLink),
-      h("div.d-title-row", null, workerGlyph(w), h(`span.pill.worker-${workerKind(w)}`, null, workerStateWord(ctx.w, w.state)), w.agent ? h("span.muted", null, w.agent) : null),
+      h(
+        "div.d-title-row",
+        null,
+        workerGlyph(w),
+        h(`span.pill.worker-${workerKind(w)}`, null, workerStateWord(ctx.w, w.state)),
+        w.agent ? h("span.muted", null, w.agent) : null
+      ),
       h("h2.d-title", null, w.title),
-      blockerList(blockers({ ...task, workers: [w] }, [], ctx.now).filter((b) => b.worker === w.ref), ctx, 20),
+      blockerList(
+        blockers({ ...task, workers: [w] }, [], ctx.now).filter((b) => b.worker === w.ref),
+        ctx,
+        20
+      ),
       w.reason ? section("Reason", para(w.reason)) : null,
       w.progress ? section(ctx.w.progress, para(w.progress)) : null,
       w.report ? section(ctx.w.report, h("p.d-strong", null, w.report.subject), para(w.report.body)) : null,
@@ -825,15 +1606,34 @@ button { font: inherit; color: inherit; cursor: pointer; }
       o ? section(
         "Orchestration",
         o.parent ? para(`${ctx.w.parent}: ${o.parent.title}`) : null,
-        o.deps.length ? h("ul.links", null, o.deps.map((d) => h("li", null, statusGlyph(d.status === "completed" ? "done" : "working", d.status === "completed" ? 1 : 0), h("span", null, d.title), h("span.muted", null, " \xB7 " + d.status)))) : null,
-        o.gates.length ? h("ul.links", null, o.gates.map((g) => h("li", null, icon("question"), g.question))) : null,
+        o.deps.length ? h(
+          "ul.links",
+          null,
+          o.deps.map(
+            (d) => h(
+              "li",
+              null,
+              statusGlyph(d.status === "completed" ? "done" : "working", d.status === "completed" ? 1 : 0),
+              h("span", null, d.title),
+              h("span.muted", null, " \xB7 " + d.status)
+            )
+          )
+        ) : null,
+        o.gates.length ? h(
+          "ul.links",
+          null,
+          o.gates.map((g) => h("li", null, icon("question"), g.question))
+        ) : null,
         o.activity ? para(o.activity) : null
       ) : null,
       w.pr ? section("PR", h("p.d-text", null, `#${w.pr.number} \xB7 ${w.pr.state}`)) : null,
       h(
         "div.d-meta",
         null,
-        [w.startedAt ? `${ctx.w.started} ${ago(w.startedAt, ctx.now, ctx.locale)}` : "", w.settledAt ? `${ctx.w.settled} ${ago(w.settledAt, ctx.now, ctx.locale)}` : ""].filter(Boolean).join(" \xB7 ") + ` \xB7 ${w.ref}`
+        [
+          w.startedAt ? `${ctx.w.started} ${ago(w.startedAt, ctx.now, ctx.locale)}` : "",
+          w.settledAt ? `${ctx.w.settled} ${ago(w.settledAt, ctx.now, ctx.locale)}` : ""
+        ].filter(Boolean).join(" \xB7 ") + ` \xB7 ${w.ref}`
       )
     ];
   }
@@ -842,7 +1642,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
     const task = sel && ctx.snapshot.tasks.find((t) => t.number === sel.number);
     if (!task) return null;
     const worker = sel.worker ? task.workers.find((w) => w.ref === sel.worker) : void 0;
-    return h("aside.drawer", { role: "dialog", "aria-label": task.title }, ...worker ? workerView(task, worker, ctx) : taskView(task, ctx));
+    return h(
+      "aside.drawer",
+      { role: "dialog", "aria-label": task.title },
+      ...worker ? workerView(task, worker, ctx) : taskView(task, ctx)
+    );
   }
 
   // ui/board-view.ts
@@ -874,7 +1678,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
       { role: "group", "aria-label": ctx.w.closed },
       h("span.seg-label", null, ctx.w.closed),
       ranges.map(
-        ([r, label]) => h("button.seg", { type: "button", "aria-pressed": String(ctx.state.range === r), onclick: () => ctx.act.setRange(r) }, label)
+        ([r, label]) => h(
+          "button.seg",
+          { type: "button", "aria-pressed": String(ctx.state.range === r), onclick: () => ctx.act.setRange(r) },
+          label
+        )
       )
     );
   }
@@ -887,11 +1695,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
       h(
         "div.top-row",
         null,
-        h("div.bot", null, h("span.avatar", null, s.bot.name.slice(0, 1).toUpperCase()), h("span.bot-name", null, s.bot.name), h("span.host", { title: s.bot.homePath ?? "" }, s.bot.hostLabel)),
+        h(
+          "div.bot",
+          null,
+          h("span.avatar", null, s.bot.name.slice(0, 1).toUpperCase()),
+          ctx.picker ? ctx.picker() : h("span.bot-name", null, s.bot.name),
+          h("span.host", { title: s.bot.homePath ?? "" }, s.bot.hostLabel)
+        ),
         s.demo ? h("span.demo-tag", null, ctx.w.demo) : null,
         waiting.length ? h(
           "button.needs-banner",
-          { type: "button", onclick: () => waiting.length === 1 ? ctx.act.answer(waiting[0]) : ctx.act.setFilter("all") },
+          {
+            type: "button",
+            onclick: () => waiting.length === 1 ? ctx.act.answer(waiting[0]) : ctx.act.setFilter("all")
+          },
           icon("question"),
           `${statusWord(ctx.w, "needs_you")} \xB7 ${waiting.length}`
         ) : null,
@@ -899,12 +1716,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
         rangeSwitch(ctx),
         h(
           "button.icon-btn.refresh",
-          { type: "button", title: `${ctx.w.refresh} \xB7 ${ago(s.fetchedAt, ctx.now, ctx.locale)}`, onclick: () => ctx.act.refresh() },
+          {
+            type: "button",
+            title: `${ctx.w.refresh} \xB7 ${ago(s.fetchedAt, ctx.now, ctx.locale)}`,
+            onclick: () => ctx.act.refresh()
+          },
           icon("refresh"),
           h("span.fetched", null, ago(s.fetchedAt, ctx.now, ctx.locale))
         )
       ),
-      h("nav.chips", { "aria-label": ctx.w.chatLabel }, chips(s).map((c) => chipView(c, ctx))),
+      h(
+        "nav.chips",
+        { "aria-label": ctx.w.chatLabel },
+        chips(s).map((c) => chipView(c, ctx))
+      ),
       s.warnings.length ? h("div.warning", { title: s.warnings.join("\n") }, icon("block"), s.warnings[0]) : null
     );
   }
@@ -921,12 +1746,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
           (col) => h(
             `section.column.col-${col.status}`,
             { "aria-label": statusWord(ctx.w, col.status), "data-status": col.status },
-            h("div.col-head", null, h("span.dot"), h("span.col-title", null, statusWord(ctx.w, col.status)), h("span.col-count", null, col.tasks.length)),
+            h(
+              "div.col-head",
+              null,
+              h("span.dot"),
+              h("span.col-title", null, statusWord(ctx.w, col.status)),
+              h("span.col-count", null, col.tasks.length)
+            ),
             h(
               "div.col-body",
               null,
               col.tasks.length ? col.tasks.map((t) => card(t, ctx)) : h("div.empty", null, ctx.w.empty),
-              col.status === "closed" && col.hidden ? h("button.more-closed", { type: "button", onclick: () => ctx.act.setRange("all") }, `+${col.hidden} ${ctx.w.closedHidden}`) : null,
+              col.status === "closed" && col.hidden ? h(
+                "button.more-closed",
+                { type: "button", onclick: () => ctx.act.setRange("all") },
+                `+${col.hidden} ${ctx.w.closedHidden}`
+              ) : null,
               col.status === "closed" && ctx.snapshot.closedTruncated ? h("div.empty", null, "\u2026") : null
             )
           )
@@ -937,6 +1772,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   }
 
   // ui/main.ts
+  var web = globalThis;
   var root = document.getElementById("app") ?? document.body.appendChild(h("div", { id: "app" }));
   var currentLocale = () => typeof orca !== "undefined" && orca.locale || navigator.language || "en";
   function message(text) {
@@ -950,7 +1786,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
         { role: "alert" },
         h("strong", null, w.loadFailed),
         h("p", null, text),
-        h("p.hint", null, w.logsHint),
+        h("p.hint", null, web.kfbPicker ? w.webHint : w.logsHint),
         retry ? h("button.answer", { type: "button", onclick: retry }, w.refresh) : null
       )
     );
@@ -997,7 +1833,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
     try {
       file = await readFile();
     } catch (error) {
-      return failure(String(error instanceof Error ? error.message : error));
+      const retry = web.kfbPicker ? () => location.reload() : void 0;
+      return failure(String(error instanceof Error ? error.message : error), retry);
     }
     const stateKey = "view:" + file.botId;
     const state = file.demo && file.view ? viewOf(file.view, true) : await loadState(stateKey);
@@ -1053,7 +1890,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
       const boardScroll = root.querySelector(".board")?.scrollLeft ?? 0;
       const drawerScroll = root.querySelector(".drawer")?.scrollTop ?? 0;
       const locale = currentLocale();
-      root.replaceChildren(boardView({ snapshot, w: words(locale), locale, now: Date.now(), state, act }));
+      root.replaceChildren(
+        boardView({ snapshot, w: words(locale), locale, now: Date.now(), state, act, picker: web.kfbPicker })
+      );
       root.querySelectorAll(".col-body").forEach((el, i) => el.scrollTop = scroll[i] ?? 0);
       const board = root.querySelector(".board");
       if (board) board.scrollLeft = boardScroll;
@@ -1077,13 +1916,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
       if (push.botId === file.botId && push.rev !== rev && !document.hidden) void load(false);
     });
     orca.document?.onDidChange(() => {
-      void readFile().then((next) => {
-        if (next.botId === file.botId) return;
-        file = next;
-        snapshot = null;
-        rev = "";
-        void load(true);
-      }, () => void 0);
+      void readFile().then(
+        (next) => {
+          if (next.botId === file.botId) return;
+          file = next;
+          snapshot = null;
+          rev = "";
+          void load(true);
+        },
+        () => void 0
+      );
     });
     document.addEventListener("visibilitychange", () => {
       void orca.plugin.request("board.visibility", { ...targetOf(file), visible: !document.hidden }).catch(() => void 0);

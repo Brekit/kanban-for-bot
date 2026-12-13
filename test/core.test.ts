@@ -34,7 +34,10 @@ describe('normalize', () => {
     expect(task({ ...f.openItems.items[0], status: 'working' }).status).toBe('in_progress')
     const q = task(f.openItems.items[1]).question!
     expect(q.gist).toBe('Which buttons?')
-    expect(q.decisions[0]!.replies).toEqual([{ label: 'A', recommended: true }, { label: 'B', detail: 'heavier' }])
+    expect(q.decisions[0]!.replies).toEqual([
+      { label: 'A', recommended: true },
+      { label: 'B', detail: 'heavier' },
+    ])
     expect(() => task({ ...f.openItems.items[0], status: 'bogus' })).toThrow(/Unknown item status/)
   })
   it('skips roster mirrors of another server’s bots', () => {
@@ -87,16 +90,22 @@ describe('board', () => {
     // dsp_d failed after dsp_c, but dsp_b started later: the bot already reacted, so it does not block.
     expect(blockers(t84, [], f.NOW).map((b) => b.kind)).toEqual([])
     const unanswered = { ...t84, workers: t84.workers.filter((w) => w.ref !== 'dsp_b') }
-    expect(blockers(unanswered, [], f.NOW)).toEqual([{ kind: 'worker', text: 'Worker dsp_d — port busy', worker: 'dsp_d' }])
+    expect(blockers(unanswered, [], f.NOW)).toEqual([
+      { kind: 'worker', text: 'Worker dsp_d — port busy', worker: 'dsp_d' },
+    ])
     const needs = s.tasks.find((t) => t.number === 85)!
     expect(blockers(needs, s.chatAgents, f.NOW).map((b) => b.kind)).toEqual(['question', 'chat'])
-    expect(blockers(s.tasks.find((t) => t.number === 86)!, [], f.NOW)).toEqual([{ kind: 'wait', text: 'Hosting access' }])
+    expect(blockers(s.tasks.find((t) => t.number === 86)!, [], f.NOW)).toEqual([
+      { kind: 'wait', text: 'Hosting access' },
+    ])
     expect(blockers(s.tasks.find((t) => t.number === 87)!, [], f.NOW).map((b) => b.kind)).toEqual(['snooze'])
     expect(blockers(s.tasks.find((t) => t.number === 80)!, [], f.NOW)).toEqual([])
   })
   it('names blocked agents, dependencies and gates of live workers', () => {
     const demo = demoSnapshot(f.NOW)
-    const kinds = blockers(demo.tasks.find((t) => t.number === 104)!, demo.chatAgents, f.NOW).map((b) => `${b.kind}:${b.text}`)
+    const kinds = blockers(demo.tasks.find((t) => t.number === 104)!, demo.chatAgents, f.NOW).map(
+      (b) => `${b.kind}:${b.text}`,
+    )
     // The failed review was followed by round 2, so the bot already reacted to it.
     expect(kinds).toEqual([
       'agent:sync-merge-round-2 › sync-merge-e2e',
@@ -108,15 +117,11 @@ describe('board', () => {
     expect(itemLink(f.BOT_ID, 85)).toBe(`orca://bot/${f.BOT_ID}?botItem=85`)
   })
   it('uses Orca’s own status names in English and Russian', () => {
-    expect(['needs_you', 'in_progress', 'waiting', 'planned', 'done', 'canceled', 'closed'].map((k) => words('en')[k as 'done'])).toEqual([
-      'Needs you',
-      'In progress',
-      'Waiting',
-      'Planned',
-      'Done',
-      'Canceled',
-      'Closed',
-    ])
+    expect(
+      ['needs_you', 'in_progress', 'waiting', 'planned', 'done', 'canceled', 'closed'].map(
+        (k) => words('en')[k as 'done'],
+      ),
+    ).toEqual(['Needs you', 'In progress', 'Waiting', 'Planned', 'Done', 'Canceled', 'Closed'])
     expect(words('ru-RU').needs_you).toBe('Ждёт вас')
     expect(words('ru').in_progress).toBe('В работе')
   })
@@ -126,7 +131,9 @@ describe('board file', () => {
   it('round-trips and refuses other files', () => {
     const text = serializeBoardFile({ bot: 'Nova', botId: f.BOT_ID, host: 'studio' })
     expect(parseBoardFile(text)).toEqual({ bot: 'Nova', botId: f.BOT_ID, host: 'studio' })
-    expect(parseBoardFile(serializeBoardFile({ bot: 'Fast Developer', botId: 'demo-fast-developer', demo: true }))).toMatchObject({ demo: true })
+    expect(
+      parseBoardFile(serializeBoardFile({ bot: 'Fast Developer', botId: 'demo-fast-developer', demo: true })),
+    ).toMatchObject({ demo: true })
     expect(parseBoardFile(readFileSync(new URL('../examples/Demo.botboard', import.meta.url), 'utf8'))).toEqual({
       bot: 'Fast Developer',
       botId: 'demo-fast-developer',

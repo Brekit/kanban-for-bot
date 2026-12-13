@@ -29,7 +29,18 @@ export function needsYouStatus(orca: OrcaWorkerApi, read: Cached, discovery: Dis
         try {
           const page = itemsPage(
             await read(
-              ['bot', 'item', 'list', '--bot', found.bot.name, '--status', 'needs_you', '--limit', '100', ...found.host.args],
+              [
+                'bot',
+                'item',
+                'list',
+                '--bot',
+                found.bot.name,
+                '--status',
+                'needs_you',
+                '--limit',
+                '100',
+                ...found.host.args,
+              ],
               0,
             ),
           )
@@ -64,12 +75,14 @@ export function needsYouStatus(orca: OrcaWorkerApi, read: Cached, discovery: Dis
   /** Shows a failure in Orca's own window, where it cannot be missed the way an OS notification
    *  can (notifications off, Focus, or Orca in front). */
   const HINT = '\n\nClick to retry. Logs: orca plugin logs brekit.kanban-for-bot (or local.kanban-for-bot)'
-  async function alert(title: string, detail: string) {
-    alertUntil = Date.now() + ALERT_MS
-    shown = ''
+  async function alert(title: string, detail: string, id = 'needs-you') {
+    if (id === 'needs-you') {
+      alertUntil = Date.now() + ALERT_MS
+      shown = ''
+    }
     await orca.host
       .call('statusBar.update', {
-        id: 'needs-you',
+        id,
         text: clip(title, TEXT_MAX),
         icon: 'error',
         tone: 'danger',

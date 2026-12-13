@@ -1,10 +1,10 @@
 # Kanban for Bot
 
-A kanban board of **one Orca bot's Items**, opened as a tab beside that bot's chats in its home workspace. It shows what needs you, what each task is waiting on, and the workers the bot started for it.
+A kanban board of **one Orca bot's Items**, as a web page served by the computer the bot lives on. One **Kanban** button in Orca's status bar sets it up and opens it, also when Orca runs on a server and you drive it from a laptop. It shows what needs you, what each task is waiting on, and the workers the bot started for it.
 
 [Русская версия](README.ru.md)
 
-![The demo board, with made-up tasks](assets/screenshots/board.png)
+![The demo board in a browser, with made-up tasks](assets/screenshots/web-board.png)
 
 > **This is a fork.** Kanban for Bot is a fork of [Bot Kanban Board](https://github.com/guilatrova/bot-kanban-board) by Guilherme Latrova (MIT). It is maintained by [Brekit](https://github.com/Brekit). Guilherme Latrova is not involved in this fork and does not endorse it. Report problems here, not to the original project.
 
@@ -14,6 +14,8 @@ A kanban board of **one Orca bot's Items**, opened as a tab beside that bot's ch
 - [How it differs from Bot Kanban Board](#how-it-differs-from-bot-kanban-board)
 - [Install](#install)
 - [Open the board](#open-the-board)
+- [The web board](#the-web-board)
+- [Upgrading from 0.2.0](#upgrading-from-020)
 - [What you see](#what-you-see)
 - [Settings](#settings)
 - [Demo mode](#demo-mode)
@@ -40,10 +42,10 @@ The board only reads. You still answer questions and change tasks in Orca itself
 | | Bot Kanban Board (original) | Kanban for Bot (this fork) |
 | --- | --- | --- |
 | Scope | Items of all your bots, beside the GitHub pull requests they work on | One bot's Items |
-| Where it opens | `Board.botkanban` in a hidden utility project | `Tasks.botboard`, a tab in the bot's home workspace beside its chats |
+| Where it opens | `Board.botkanban` in a hidden utility project | A web page in your browser, or `Tasks.botboard`, a tab beside the bot's chats |
 | Columns | Waiting (with Planned), Needs you, In progress, Closed today, Pull requests, Merged | Orca's Item statuses: Needs you, In progress, Waiting, Planned, Closed (today, 7 days or all) |
 | GitHub | Needs the GitHub CLI; reads pull requests and merges them | Not used. No GitHub access, no merging |
-| Writes | Merges pull requests and can send a message to a bot after a merge | Never changes bots or Items and sends nothing. Writes one file, `Tasks.botboard` |
+| Writes | Merges pull requests and can send a message to a bot after a merge | Never changes bots or Items and sends nothing. Writes `Tasks.botboard` and its own folder `~/.orca/kanban-for-bot/` |
 
 The `orca` CLI runner and the bot discovery across paired computers come from the original plugin. The board, the editor, workers shown as sub-issues and the Blocked marker are new in this fork.
 
@@ -51,7 +53,7 @@ Both plugins can be installed at the same time. They have different ids and file
 
 ## Install
 
-The plugin runs code with your user's access (an Orca `trusted-worker`), so Orca asks you to approve it when you install it. It needs Orca **1.4.274 or newer**. It was tested on Orca 1.4.288.
+The plugin runs code with your user's access (an Orca `trusted-worker`), so Orca asks you to approve it when you install it. It needs Orca **1.4.274 or newer**. It was tested on Orca 1.4.308.
 
 ### From the plugin store
 
@@ -74,7 +76,7 @@ orca plugin install /path/to/a/clean/clone --json            # a folder: install
 
 Approve with `--approve <fingerprint>` as above. Install from a clean clone: a folder where `pnpm install` was run is refused, because `node_modules` holds symlinks.
 
-Install the plugin on **every computer where you use Orca's window**. Plugins are not shared between paired computers (see [From a paired computer](#from-a-paired-computer)).
+Install the plugin on **every computer where you use Orca's window**. Plugins are not shared between paired computers (see [From a paired computer](#from-a-paired-computer)). A server you only reach from another computer needs no install.
 
 If you run a development copy of this plugin from a folder, remove it from Settings → Plugins → Development folders before you install the store version, or disable one of them. Both open `.botboard` files and add a **Needs you** status bar item.
 
@@ -84,20 +86,64 @@ If you run a development copy of this plugin from a folder, remove it from Setti
 | --- | --- |
 | Runs a Node.js worker (`trusted-worker`) | To run the `orca` CLI, which reads your bots |
 | `workspace:read` | To find the workspace you are in and the bot it belongs to |
-| `workspace:write` | To switch to the bot's home workspace and open the board file there |
+| `workspace:write` | To switch to the bot's home workspace and open the board file there, for the tab |
 | `agent:read` | To refresh the board soon after an agent changes status |
 | `notifications:show` | To tell you when the board cannot open |
 | `storage:own`, `settings:own` | To remember each board's filter, closed range and expanded cards, and to read its settings |
 
+Version 0.3.0 asks for no new access, but its worker does more with the access it has. Know this before you approve it:
+
+- on a paired server it opens a short-lived terminal in the bot's home (`orca terminal create`, then `read` and `close`) to install and start the board server;
+- on the computer the bot lives on it writes `~/.orca/kanban-for-bot/` and starts a Node.js process that listens on a network port;
+- it opens your browser, and on your own computer may listen on `127.0.0.1` for the bot chooser and error page.
+
 ## Open the board
 
-- In a bot's home workspace, or in a workspace one of its workers runs in, open the command palette and choose **Open Kanban for Bot**. Outside any bot's workspace it opens the **Default bot** from the settings, or else the first bot it finds.
-- Click **Needs you N** in the status bar. With one question waiting, it opens that question in Orca. With several, it opens the board of the bot with the most.
-- Open any `*.botboard` file.
+Press **Kanban** at the bottom right of Orca's window.
 
-The first time, **Open Kanban for Bot** creates `Tasks.botboard` in the bot's home folder and opens it as a tab there. Later it opens the same file.
+![The demo board in an Orca tab, with the Kanban button in the status bar](assets/screenshots/status-bar.png)
+
+It takes the bot whose workspace you are in, else the **Default bot** from the settings, else the only bot. With several bots and none of these, your browser shows a list to pick from. It then installs and starts the board server on **the computer that bot lives on**, if it is not running yet, and opens the page. The first press on a server takes about 10–20 seconds; the next ones a few seconds. It works for a bot you have only just created.
+
+Other ways:
+
+- command palette: **Open Kanban for Bot** (same as the button), or **Open Kanban for Bot as a tab in Orca**, which creates `Tasks.botboard` in the bot's home and opens it as before;
+- **Needs you N** in the status bar: with one question waiting it opens that question in Orca; with several it opens the web board of the bot with the most;
+- any `*.botboard` file, old ones included.
+
+## The web board
+
+The page has everything the tab has, plus a list at the top to switch between the bots of that computer. It reads again every 30 seconds.
+
+**Where it runs.** A small Node.js server on the computer the bot lives on, in `~/.orca/kanban-for-bot/`. There is one per computer. It uses Orca's own Node.js where Orca ships one, else `node` (18 or newer) from that computer. Pressing the button again reuses it, and a newer plugin version replaces it. It does not start by itself after that computer restarts: press the button and it is back, on the same port.
+
+**Address.** The server listens on all IPv4 interfaces, on port 47615 or the next free one. The plugin opens the address Orca itself reaches the server at, else one of the server's own, Tailscale first. It checks that the address answers before opening it. If none does, it says so: allow incoming connections on the port in the server's firewall, or put both computers in one network or Tailscale. If the server's Orca runs in a container, publish the board's port from the container as well as Orca's.
+
+**Access.** The page shows the text of your tasks, so:
+
+- the link carries a long random key. Without it the server gives no data and no bot list. The key is after `#`, which browsers do not send, and the page passes it in a request header, so it is not written to the server's log;
+- the key is kept on the server in a file only your user can read;
+- requests from public internet addresses are refused unless you turn on **Web board on public addresses**. Requests with a foreign `Host` or `Origin` are refused;
+- the server only reads: nothing but `GET`, and no way to answer or change anything.
+
+**Anyone with the link sees the Items of every bot on that computer.** It is plain HTTP: whoever can watch the network between you and the server can see the key and the tasks. Tailscale encrypts that traffic; an untrusted Wi-Fi does not. The link with its key stays in your browser's history. To revoke it, delete `~/.orca/kanban-for-bot/key` on that computer and press the button again.
+
+**Stopping it.** Command palette → **Kanban for Bot: stop the web board** stops it on every computer with bots. Disabling or removing the plugin does **not** stop a running server: stop it first. To remove it completely, then delete `~/.orca/kanban-for-bot/` there.
+
+## Upgrading from 0.2.0
+
+On the computer where you use Orca's window (for example a laptop):
+
+1. Settings → Plugins → **Kanban for Bot** → update to 0.3.0, and approve it if Orca asks.
+2. Press **Kanban** at the bottom right.
+
+On the server: nothing to install and nothing to type. If the plugin reports that it cannot reach the board, allow incoming TCP on the port it names (usually 47615) in the server's firewall, or use Tailscale. If it reports that there is no Node.js, install Node.js 18 or newer there.
+
+Existing `Tasks.botboard` files keep opening.
 
 ## What you see
+
+The same on the web page and in the Orca tab. The pictures below show the tab.
 
 ### Columns
 
@@ -137,7 +183,7 @@ An open Item is marked **Blocked**, with each reason on the card:
 
 A Needs you card shows the bot's question, each decision and its quick replies. The bot's recommended reply has a star.
 
-**The board does not send your answer.** Clicking a quick reply, or **Answer in Orca**, opens Orca's own Item view (`orca://bot/<id>?botItem=<n>`). There you see the same question with its quick replies, the reply box and a link to the Item's chat, and you answer there. The link finds the bot on whichever paired computer runs it.
+**The board does not send your answer.** Clicking a quick reply, or **Answer in Orca**, opens Orca's own Item view (`orca://bot/<id>?botItem=<n>`). There you see the same question with its quick replies, the reply box and a link to the Item's chat, and you answer there. The link finds the bot on whichever paired computer runs it. From the web page the link opens the Orca installed on the computer whose browser you are in.
 
 ![A question with its quick replies](assets/screenshots/needs-you.png)
 
@@ -145,8 +191,8 @@ A Needs you card shows the bot's question, each decision and its quick replies. 
 
 - A task made by another bot shows that bot's name.
 - The header shows the bot, the computer it runs on, how long ago the board was read, and a refresh button.
-- The interface follows Orca's language: English or Russian. Status bar and error texts from the worker are in English only.
-- The board follows Orca's light or dark theme and works in a narrow split.
+- The interface follows Orca's language in the tab and the browser's on the web page: English or Russian. Status bar and error texts from the worker are in English only.
+- The board follows Orca's light or dark theme (the system's on the web page) and works in a narrow split.
 
 ![The board in a narrow tab](docs/images/narrow.png)
 
@@ -158,8 +204,10 @@ Settings → Plugins → Kanban for Bot:
 | --- | --- | --- |
 | Demo data | off | Shows a made-up board instead of reading your bots |
 | Default bot | empty | The bot whose board opens when the workspace in focus belongs to no bot |
+| Web board port | 47615 | Preferred port of the board server. A change applies after you stop the web board |
+| Web board on public addresses | off | Also answer public internet addresses. Plain HTTP: prefer Tailscale |
 | Orca executable path | empty | Full path to the `orca` CLI, if the plugin cannot find it |
-| Visible board refresh (seconds) | 30 (15–3600) | How often an open, visible board is read again |
+| Visible board refresh (seconds) | 30 (15–3600) | How often an open, visible board tab is read again. The web page always uses 30 |
 | Needs you check (seconds) | 60 (30–3600) | How often the status bar counts questions across all your bots |
 
 ## Demo mode
@@ -173,34 +221,40 @@ Two ways to turn it on:
 
 ## How it works
 
-- **The board file.** `Tasks.botboard` is a small JSON file in the bot's home folder (`~/.orca/bots/<bot>/`). It holds the bot's name and id and nothing else. Orca opens it in this plugin's editor. It is the only file the plugin writes, it is written only when you open the board, and it is safe to delete.
-- **Reading.** The worker runs the `orca` CLI with `--json`. These are all the commands it runs:
+- **The board file.** `Tasks.botboard` is a small JSON file in the bot's home folder (`~/.orca/bots/<bot>/`). It holds the bot's name and id and nothing else. Orca opens it in this plugin's editor. It is written only when you open the board as a tab, on whichever computer the bot lives on, and it is safe to delete.
+- **The web board.** The server is one file, `server/board-server.cjs`, built from `src/server/` with the page inside. On a paired server the worker types a command into a new terminal in the bot's home that writes this file and starts it, reads the answer from the terminal and closes it. The key comes back encrypted for that one press, so it never appears in terminal text.
+- **Reading.** The worker (and the board server, on the bot's computer) runs the `orca` CLI with `--json`. These are all the commands it runs:
   - `orca environment list` and `orca bot list` find your bots on this computer and on paired servers;
   - `orca bot item list` reads open and closed Items, 100 per page;
   - `orca bot chats` and `orca bot work list` read the chats and the workers' workspaces;
   - `orca worktree ps` reads the workspace tree and its agents;
   - `orca orchestration worker-show`, `task-list` and `gate-list` read a running worker's orchestration task, dependencies and gates.
 
+  For setup on a paired server it also runs `orca terminal create`, `read` and `close`.
+
   It never runs `orca bot item set|comment|done|cancel` and never sends messages. It refuses to run inside a bot's own session, so it never acts as a bot.
-- **Opening.** To open the board it uses Orca's `workspace.open` and `editor.open`. To answer, it hands an `orca://` link to the operating system (`open`, `xdg-open` or `explorer`), which gives it to Orca.
+- **Opening.** To open the tab it uses Orca's `workspace.open` and `editor.open`. To answer, it hands an `orca://` link to the operating system (`open`, `xdg-open` or `rundll32`), which gives it to Orca.
 - **Refreshing.** Only boards on screen are read. A visible board is read again every 30 seconds by default, and 3 seconds after any agent changes status. A board that was read before opens at once from that read, and is read again behind it if the read is older than 10 seconds. The status bar reads the Needs you Items of every bot every 60 seconds. Nothing is pushed: changes show up after the next read.
-- **The editor** is a single HTML file with its script and styles inline: no network, no browser storage, no external files. It runs in Orca's isolated frame, and unchanged in the stricter sandboxed frame Orca falls back to.
+- **The editor** (the tab) is a single HTML file with its script and styles inline: no network, no browser storage, no external files. It runs in Orca's isolated frame, and unchanged in the stricter sandboxed frame Orca falls back to.
 
 ## From a paired computer
 
-If your bots live on another computer (for example a desktop running Orca all day) and you use Orca on a laptop paired with it:
+If your bots live on another computer (for example a server running `orca serve`, or a desktop running Orca all day) and you use Orca on a laptop paired with it:
 
-- Install the plugin **on the laptop**. The laptop draws its own plugins, and their workers run on the laptop.
+- Install the plugin **on the laptop**. The laptop draws its own plugins, and their workers run on the laptop. A headless `orca serve` cannot run plugins at all.
 - The worker reaches the server's bots with `orca … --environment <server>`. It finds the server in `orca environment list`, or through the laptop's own `orca bot list`, which mirrors the server's bots.
-- **Open the board once on the server first.** Only the computer that runs the bot can create `Tasks.botboard` in the bot's home. From the laptop the plugin opens that file but cannot create it.
-- Answer links open in the laptop's Orca, which finds the bot on the server. This was not tried live yet.
+- Nothing has to be done on the server first. The button creates what it needs there, and so does the tab command.
+- The browser on the laptop must reach the server's port directly. A connection that only Orca can use, such as its relay, is not enough.
+- Answer links open in the laptop's Orca, which finds the bot on the server.
+
+In 0.2.0 the laptop could not create `Tasks.botboard` on the server, and for a new bot the board opened as an empty "file not found" tab while the log said it had opened.
 
 ## Troubleshooting
 
 When the board cannot open or read, the plugin says so in three places:
 
-- the **Needs you** status bar item turns red ("Kanban for Bot: could not open"), with the reason in its tooltip. Click it to try again;
-- the board tab shows the error and a **Refresh** button instead of empty columns;
+- the status bar item turns red ("Kanban for Bot: could not open"), with the reason in its tooltip. Click it to try again;
+- the page or tab shows the error and a **Refresh** button instead of empty columns. When the button could not even start the board, your browser shows what failed and a **Try again** button;
 - an operating system notification. macOS may hide it while Orca is in front.
 
 Every step is logged:
@@ -217,7 +271,12 @@ Common causes:
 | --- | --- |
 | Cannot find the orca command line tool | Set **Orca executable path**, for example `/Applications/Orca.app/Contents/Resources/bin/orca` |
 | Bot … was not found on this computer or a paired Orca server | Check that the server is paired and connected in Orca |
-| Orca could not open Tasks.botboard in …'s home on … | Open the board once in Orca on the computer that runs the bot |
+| … lists no home folder for … | Open the bot once in Orca, then press the button again |
+| … this computer cannot reach it at … | Allow incoming TCP on the named port in the server's firewall (for a container, publish it), or use one network or Tailscale |
+| … no Node.js 18 or newer was found there | Install Node.js on that server |
+| … needs a macOS or Linux server | A paired Windows server is not supported. Use the Orca tab |
+| Orca on this computer did not answer (on the page) | Start Orca on the server, then refresh |
+| The page says the link has no valid key | Press **Kanban** in Orca again to get a fresh link |
 | The board runs inside a bot session | Open the board from the Orca app, not from a bot's terminal |
 
 ## Pros and cons
@@ -225,68 +284,80 @@ Common causes:
 ### Pros
 
 - **One bot's work on one screen**: Orca's five statuses as columns, with the bot's chats as filters.
+- **One button, also for a server.** It finds the computer the bot lives on, sets the board up there and opens it. Nothing to install or type on the server, including for a bot created a minute ago.
+- **A normal web page.** It opens in any browser that can reach the server, survives closing Orca's tab, and pressing the button twice starts nothing twice.
 - **Questions on the card.** The question, each decision and its quick replies, with the recommended one starred, without opening the Item.
 - **One click to answer.** Any reply opens Orca's own Item view, on whichever paired computer runs the bot.
 - **Says why a task is stuck.** The Blocked marker names each reason: a question, a wait, a snooze, a failed worker nobody followed up, an agent or chat waiting for a person, a decision gate, an unfinished dependency.
 - **Workers as sub-issues**, with progress on the card, a Parent link back to the task, reports, failure reasons, workspace trees and orchestration details.
-- **Safe to run.** It never changes bots or Items and never sends messages. It writes one small file, only when you open the board.
-- **Reads only what is on screen.** Hidden boards are not read.
-- **Never fails silently.** A red status bar item, an error in the tab, a notification and a step-by-step log.
-- **Works from a paired laptop** whose bots live on another computer: the board opened from a paired MacBook in a live test.
-- **No network of its own, no tracking.** Everything goes through your local `orca` CLI.
-- **English and Russian**, light and dark themes, narrow splits.
+- **Read-only.** It never changes bots or Items and never sends messages.
+- **Never fails silently.** A red status bar item, an error on the page or tab, a notification and a step-by-step log.
+- **English and Russian**, light and dark themes, narrow screens.
 - **Demo mode** to try it without touching your bots.
+- **No tracking and no outside service.** The page talks only to your own server.
 
 ### Cons
 
-- **It only reads.** It cannot change an Item's status, answer, comment, close or cancel. Quick replies on the card do not send anything: they open Orca's Item view, and you answer there.
-- **Not on the phone.** Orca's mobile app does not show plugins. Orca's browser client (`orca serve`, 1.4.288) does not load plugins either; there a `.botboard` file opens as plain text. On the phone, use Orca's own Items screen.
-- **One install per computer.** Each computer where you use Orca's window needs its own install and its own approval.
-- **Needs the `orca` CLI** on the computer that runs the plugin. If it is not on the usual paths, you set its path by hand.
-- **Not live.** It polls: a visible board every 30 seconds (15 at the least), the status bar every 60 seconds (30 at the least), and 3 seconds after an agent changes status. Each read runs several `orca` commands, and the status bar check reads every bot on every paired computer.
-- **Writes a file into the bot's home**: `Tasks.botboard`. It shows up in the bot's file tree.
-- **Full user access.** It is a `trusted-worker`: its worker is a Node.js process with your user's access to the computer, and Orca asks you to approve it. An update that asks for more access asks again.
-- **Paired computers need a first open on the server.** From a laptop the plugin cannot create the board file on the server.
-- **Little tested on paired computers.** Opening the board from a paired MacBook worked in one live run. The Needs you click and the answer links were not tried from a paired laptop: tests only check that the right `orca://` link is handed to the system. The other paired paths (server found only through the roster mirror, errors) are covered by tests only.
-- **macOS only, as far as tested.** It was tested on macOS with Orca 1.4.288. The code has Linux and Windows paths (CLI locations, `xdg-open`, `explorer`), but they were never run.
+- **It only reads.** It cannot change an Item's status, answer, comment, close or cancel. Quick replies open Orca's Item view, and you answer there.
+- **A process that listens on your network.** It stays running until you stop it or the computer restarts, and removing the plugin does not stop it.
+- **Plain HTTP.** Safe enough inside Tailscale or a network you trust. Not for the open internet, and the link is a password: whoever has it reads the tasks of every bot on that computer.
+- **You may have to open a port** in the server's firewall.
+- **It installs through a terminal.** On a paired server a terminal appears for a moment in the bot's home.
+- **After a server restart** the page is down until you press the button.
+- **No Windows server.** A paired Windows server cannot run the web board.
+- **Linux tried in a container only.** The headless server build on arm64 was run; x64, the desktop packages and a real firewall were not.
+- **One install per computer** where you use Orca's window, each with its own approval.
+- **Needs the `orca` CLI** on the computer that runs the plugin and on the server.
+- **Not live.** It polls: the page every 30 seconds, the status bar every 60. Each read runs several `orca` commands.
+- **Full user access.** It is a `trusted-worker`: its worker is a Node.js process with your user's access to the computer.
+- **Phone:** Orca's mobile app does not show plugins. The web page should open in a phone's browser on the same network, but this was not tried.
 - **English and Russian only.** Status bar texts, error messages and a few drawer headings are English in every language.
-- **Limits on big histories.** It reads at most 1,000 open Items (more are left out without a warning) and, for the **All** range, 2,000 closed Items (the Closed column then ends with "…"). Orchestration details are read for at most 16 running workers and 6 orchestration runs per board.
-- **Two status bar items** if the original Bot Kanban Board is also installed: each adds its own **Needs you**.
+- **Limits on big histories.** At most 1,000 open Items (more are left out without a warning) and, for **All**, 2,000 closed Items. Orchestration details for at most 16 running workers and 6 orchestration runs per board.
 - **Early version (0.x).** Formats and settings may still change.
 
 ## What was tested, and how
 
-**Run live**, on macOS with Orca 1.4.288:
+**Run live on macOS** with 0.3.0 and Orca 1.4.308: an isolated desktop Orca paired over `127.0.0.1` with an isolated headless `orca serve`.
 
-- On the computer that runs the bot: the board with real Items (86 Items, 3 chats); `workspace.open` and `editor.open` opening it in the bot's home; the answer link opening Orca's Item view; the red status bar item on an error.
-- On a MacBook paired with that computer: opening the board, in one run.
-- The demo board in the real editor: every screenshot on this page except the light theme was taken from Orca itself with `orca plugin shot`.
+- The 0.2.0 failure for a new bot on the server, reproduced, and fixed.
+- The button for a new bot on the server: install, start, page with its Items; a second press reusing the server; a taken port; stop; start again; start after the board server was killed and the server's Orca restarted.
+- The button for a bot on the computer itself; the list of bots when none is in focus; the tab command for a bot on the server.
+- The page without a key, with a foreign `Host`, and with `POST`: refused. The key absent from the logs.
+- Server Orca stopped: the page and the button say what is wrong.
+- **Open in Orca** from the page, and the `orca://bot/<id>?botItem=<n>` link reaching the right server bot from the paired Orca (the link was handed to Orca directly, not clicked in a system browser).
 
-**Tested only by tests and a test harness:**
+**Run live on Linux** with 0.3.0: the official headless server build (`orca-server-linux-arm64`, 1.4.308) in a Debian 12 container with no system Node.js, paired with an isolated desktop Orca on macOS over the Mac's Tailscale address, with the ports published from the container.
 
-- 26 automated tests (Vitest): parsing every CLI answer, columns, ranges, chips, blockers, progress; the editor in happy-dom (answer, expand, Parent link, range); the worker against a fake CLI that fails on any command that is not a read; chunking big boards under Orca's 1 MiB reply limit; four paired-laptop scenarios (server found through `environment list`, through the roster mirror, CLI missing, window refusing to open the file).
-- The editor in Orca's own frame shell with its Content Security Policy, in headless Chromium: no console errors; network, browser storage and workers blocked as Orca requires. The light theme screenshot was taken this way, with the token values of Orca's default light theme.
-- Not tested at all: Linux, Windows, the Needs you click from a paired laptop, very large histories on a live bot.
+- The button for a newly created bot; the page with its Items; a second press; stop and start again; a container restart and the button again; requests without the key, also from another container to the server's own address.
+- Node.js is taken from the running Orca. With that one unusable, the page and the status bar say that Node.js is missing and what to do.
+- The same with `fish` as the server user's shell, including a fresh install.
+
+**Tested only by automated tests** (45, Vitest, passing on macOS and on Debian arm64): the parsing and board logic, the editor in happy-dom, the worker against a fake CLI, paired-computer scenarios, the server's refusals, and the whole button path through real `bash`, `sh` and `zsh` (also `fish` on Linux) with a fake `orca`.
+
+**Not tested:** Windows, x64 Linux, the Linux desktop packages of Orca, a server firewall, two separate physical computers, a phone, very large histories on a live bot.
+
+The pictures of the web page are of demo mode, taken in headless Chromium.
 
 ## Develop
 
 ```sh
 npx pnpm@10.28.0 install
 orca plugin types .   # typings in .orca/types (git-ignored), needed by tsc and vitest
-pnpm build            # ui/ → editor/board.html (one self-contained file, not minified)
+pnpm build            # ui/ → editor/board.html, src/server/ → server/board-server.cjs
 pnpm check            # build, tsc, eslint, vitest
 orca plugin validate . --json
 orca plugin check . --json
 orca plugin test . --json
 ```
 
-`editor/board.html` is built from `ui/` and committed, because Orca loads it as is. Rebuild it after any change in `ui/` or `src/core/`.
+`editor/board.html` and `server/board-server.cjs` are built and committed, because they are used as is. Rebuild after any change in `ui/`, `src/core/` or `src/server/`.
 
 | Path | Contents |
 | --- | --- |
 | `src/core` | The model, CLI parsing and board logic, shared by the worker and the editor |
 | `src/worker` | CLI reads, bot discovery, commands, status bar |
-| `ui` | The editor |
+| `src/server` | The board server that runs on the bot's computer |
+| `ui` | The editor and the web page |
 | `test` | Tests, with made-up fixtures shaped like `orca … --json` output |
 | `examples` | `Demo.botboard`, a board file that opens the demo |
 | `assets` | Icon, cover and screenshots; `assets/src` has the HTML the icon and cover were drawn from |

@@ -75,9 +75,13 @@ export async function readBot(
   const start = rangeStart(range, Date.now())
   const [open, closed, chatList, work, treeData] = await Promise.all([
     pages(read, ['bot', 'item', 'list', ...name, '--limit', '100'], MAX_OPEN_PAGES, () => false),
-    pages(read, ['bot', 'item', 'list', ...name, '--status', 'done,canceled', '--limit', '100'], MAX_CLOSED_PAGES, (t) =>
-      // Newest change first: once a page reaches before the range, later pages hold nothing newer.
-      start !== null && t.some((x) => x.lastActivityAt < start),
+    pages(
+      read,
+      ['bot', 'item', 'list', ...name, '--status', 'done,canceled', '--limit', '100'],
+      MAX_CLOSED_PAGES,
+      (t) =>
+        // Newest change first: once a page reaches before the range, later pages hold nothing newer.
+        start !== null && t.some((x) => x.lastActivityAt < start),
     ),
     soft(read(['bot', 'chats', ...name], 60_000).then(parseChats), [], 'orca bot chats'),
     soft(read(['bot', 'work', 'list', ...name], 0).then(workList), new Map(), 'orca bot work list'),

@@ -28,7 +28,8 @@ export function localLabel() {
   return hostname().replace(/\.local$/, '') || 'This computer'
 }
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
+/** The cause as part of a sentence: without its own final period. */
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error)).replace(/\.+\s*$/, '')
 
 export function discovery(run: Runner, log: (line: string) => void = () => undefined) {
   let hostsAt = 0
@@ -82,7 +83,9 @@ export function discovery(run: Runner, log: (line: string) => void = () => undef
    *  that server's own roster did not list it, and is then routed by the mirror's `server.on`. */
   async function all(): Promise<FoundBot[]> {
     const list = await hosts()
-    const rostersByHost = await Promise.all(list.map(async (host) => ({ host, bots: await bots(host).catch(() => []) })))
+    const rostersByHost = await Promise.all(
+      list.map(async (host) => ({ host, bots: await bots(host).catch(() => []) })),
+    )
     const found: FoundBot[] = []
     const seen = new Set<string>()
     // The same bot through two routes (a server pairing with itself): keep the first, local first.
@@ -112,9 +115,11 @@ export function discovery(run: Runner, log: (line: string) => void = () => undef
         ' Check that the server that hosts the bot is paired and connected in Orca.',
     )
   }
+  /** Makes the next look read everything again: a bot made a moment ago, a server paired anew. */
   function forget() {
     hostList = null
     rosters.clear()
+    problems.clear()
   }
   return { hosts, all, find, forget, problems: () => [...problems.values()] }
 }

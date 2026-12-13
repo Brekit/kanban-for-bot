@@ -36,7 +36,11 @@ function rangeSwitch(ctx: Ctx) {
     { role: 'group', 'aria-label': ctx.w.closed },
     h('span.seg-label', null, ctx.w.closed),
     ranges.map(([r, label]) =>
-      h('button.seg', { type: 'button', 'aria-pressed': String(ctx.state.range === r), onclick: () => ctx.act.setRange(r) }, label),
+      h(
+        'button.seg',
+        { type: 'button', 'aria-pressed': String(ctx.state.range === r), onclick: () => ctx.act.setRange(r) },
+        label,
+      ),
     ),
   )
 }
@@ -50,12 +54,21 @@ function header(ctx: Ctx) {
     h(
       'div.top-row',
       null,
-      h('div.bot', null, h('span.avatar', null, s.bot.name.slice(0, 1).toUpperCase()), h('span.bot-name', null, s.bot.name), h('span.host', { title: s.bot.homePath ?? '' }, s.bot.hostLabel)),
+      h(
+        'div.bot',
+        null,
+        h('span.avatar', null, s.bot.name.slice(0, 1).toUpperCase()),
+        ctx.picker ? ctx.picker() : h('span.bot-name', null, s.bot.name),
+        h('span.host', { title: s.bot.homePath ?? '' }, s.bot.hostLabel),
+      ),
       s.demo ? h('span.demo-tag', null, ctx.w.demo) : null,
       waiting.length
         ? h(
             'button.needs-banner',
-            { type: 'button', onclick: () => (waiting.length === 1 ? ctx.act.answer(waiting[0]!) : ctx.act.setFilter('all')) },
+            {
+              type: 'button',
+              onclick: () => (waiting.length === 1 ? ctx.act.answer(waiting[0]!) : ctx.act.setFilter('all')),
+            },
             icon('question'),
             `${statusWord(ctx.w, 'needs_you')} · ${waiting.length}`,
           )
@@ -64,12 +77,20 @@ function header(ctx: Ctx) {
       rangeSwitch(ctx),
       h(
         'button.icon-btn.refresh',
-        { type: 'button', title: `${ctx.w.refresh} · ${ago(s.fetchedAt, ctx.now, ctx.locale)}`, onclick: () => ctx.act.refresh() },
+        {
+          type: 'button',
+          title: `${ctx.w.refresh} · ${ago(s.fetchedAt, ctx.now, ctx.locale)}`,
+          onclick: () => ctx.act.refresh(),
+        },
         icon('refresh'),
         h('span.fetched', null, ago(s.fetchedAt, ctx.now, ctx.locale)),
       ),
     ),
-    h('nav.chips', { 'aria-label': ctx.w.chatLabel }, chips(s).map((c) => chipView(c, ctx))),
+    h(
+      'nav.chips',
+      { 'aria-label': ctx.w.chatLabel },
+      chips(s).map((c) => chipView(c, ctx)),
+    ),
     s.warnings.length ? h('div.warning', { title: s.warnings.join('\n') }, icon('block'), s.warnings[0]!) : null,
   )
 }
@@ -87,12 +108,24 @@ export function boardView(ctx: Ctx) {
         h(
           `section.column.col-${col.status}`,
           { 'aria-label': statusWord(ctx.w, col.status), 'data-status': col.status },
-          h('div.col-head', null, h('span.dot'), h('span.col-title', null, statusWord(ctx.w, col.status)), h('span.col-count', null, col.tasks.length)),
+          h(
+            'div.col-head',
+            null,
+            h('span.dot'),
+            h('span.col-title', null, statusWord(ctx.w, col.status)),
+            h('span.col-count', null, col.tasks.length),
+          ),
           h(
             'div.col-body',
             null,
             col.tasks.length ? col.tasks.map((t) => card(t, ctx)) : h('div.empty', null, ctx.w.empty),
-            col.status === 'closed' && col.hidden ? h('button.more-closed', { type: 'button', onclick: () => ctx.act.setRange('all') }, `+${col.hidden} ${ctx.w.closedHidden}`) : null,
+            col.status === 'closed' && col.hidden
+              ? h(
+                  'button.more-closed',
+                  { type: 'button', onclick: () => ctx.act.setRange('all') },
+                  `+${col.hidden} ${ctx.w.closedHidden}`,
+                )
+              : null,
             col.status === 'closed' && ctx.snapshot.closedTruncated ? h('div.empty', null, '…') : null,
           ),
         ),

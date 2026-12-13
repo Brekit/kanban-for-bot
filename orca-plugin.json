@@ -3,8 +3,8 @@
   "manifestVersion": 2,
   "id": "kanban-for-bot",
   "name": "Kanban for Bot",
-  "version": "0.2.0",
-  "description": "A kanban of one Orca bot's Items in a tab beside its chats: Orca's statuses, workers as sub-issues, why a task is blocked, and the bot's questions one click away. Read-only. A fork of Bot Kanban Board.",
+  "version": "0.3.0",
+  "description": "A kanban of one Orca bot's Items as a web page served by the computer the bot lives on, opened from a status bar button: Orca's statuses, workers as sub-issues, why a task is blocked, and the bot's questions one click away. Read-only. A fork of Bot Kanban Board.",
   "author": {
     "name": "Brekit",
     "url": "https://github.com/Brekit"
@@ -19,9 +19,19 @@
   },
   "screenshots": [
     {
-      "path": "assets/screenshots/board.png",
-      "alt": "A demo bot's board: Needs you, In progress, Waiting, Planned and Closed columns, chat chips, and blocked cards naming what blocks them.",
-      "caption": "One bot's Items in Orca's own columns"
+      "path": "assets/screenshots/web-board.png",
+      "alt": "A demo bot's board as a web page: a bot list, Needs you, In progress, Waiting, Planned and Closed columns, and blocked cards naming what blocks them.",
+      "caption": "The board in your browser, served by the computer the bot lives on"
+    },
+    {
+      "path": "assets/screenshots/status-bar.png",
+      "alt": "A demo bot's board in an Orca tab, with the Kanban button and its tooltip in the status bar below it.",
+      "caption": "One button sets the board up and opens it"
+    },
+    {
+      "path": "assets/screenshots/web-task.png",
+      "alt": "A blocked task open in the web page's drawer: reasons, the done criteria, its workers and Open in Orca.",
+      "caption": "Why a task is blocked, on the web page"
     },
     {
       "path": "assets/screenshots/needs-you.png",
@@ -37,16 +47,6 @@
       "path": "assets/screenshots/sub-issue.png",
       "alt": "A running worker in the drawer: a Parent link to its task, progress, its workspace tree, dependencies and a pending gate.",
       "caption": "A worker as a sub-issue, with a link to its parent"
-    },
-    {
-      "path": "assets/screenshots/report.png",
-      "alt": "A finished worker in the drawer, with its Parent link and the report it sent back.",
-      "caption": "A finished worker and its report"
-    },
-    {
-      "path": "assets/screenshots/light.png",
-      "alt": "The same demo board in Orca's light theme.",
-      "caption": "Light theme"
     }
   ],
   "execution": "trusted-worker",
@@ -68,12 +68,24 @@
     ],
     "commands": [
       {
+        "id": "kanban-for-bot.web",
+        "title": "Open Kanban for Bot in the browser"
+      },
+      {
         "id": "kanban-for-bot.open",
         "title": "Open Kanban for Bot"
       },
       {
+        "id": "kanban-for-bot.tab",
+        "title": "Open Kanban for Bot as a tab in Orca"
+      },
+      {
         "id": "kanban-for-bot.needs-you",
         "title": "Kanban for Bot: go to what needs you"
+      },
+      {
+        "id": "kanban-for-bot.stop",
+        "title": "Kanban for Bot: stop the web board"
       }
     ],
     "statusBarItems": [
@@ -83,6 +95,13 @@
         "icon": "bell",
         "tooltip": "Bot questions waiting for you",
         "command": "kanban-for-bot.needs-you"
+      },
+      {
+        "id": "web",
+        "text": "Kanban",
+        "icon": "layers",
+        "tooltip": "Open the bot’s Kanban board in your browser",
+        "command": "kanban-for-bot.web"
       }
     ],
     "events": [
@@ -112,6 +131,22 @@
         "default": "",
         "title": "Orca executable path",
         "placeholder": "/Applications/Orca.app/Contents/Resources/bin/orca"
+      },
+      {
+        "key": "webPort",
+        "type": "integer",
+        "default": 47615,
+        "minimum": 1024,
+        "maximum": 65500,
+        "title": "Web board port",
+        "description": "Preferred port of the board server on the bot's computer; a taken port moves to the next free one."
+      },
+      {
+        "key": "webPublic",
+        "type": "boolean",
+        "default": false,
+        "title": "Web board on public addresses",
+        "description": "Also serve the board to public internet addresses. It is plain HTTP, so anyone on the way can read the key. Prefer Tailscale."
       },
       {
         "key": "itemsSeconds",

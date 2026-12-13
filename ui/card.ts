@@ -10,12 +10,18 @@ export function workerKind(w: Worker) {
   if (w.neverStarted) return 'failed'
   return w.state === 'completed' ? 'done' : w.state === 'working' || w.state === 'unknown' ? 'working' : w.state
 }
-export const workerGlyph = (w: Worker) => statusGlyph(workerKind(w), w.state === 'working' ? 0.5 : isLiveWorker(w.state) ? 0 : 1)
+export const workerGlyph = (w: Worker) =>
+  statusGlyph(workerKind(w), w.state === 'working' ? 0.5 : isLiveWorker(w.state) ? 0 : 1)
 
 export function chatChip(task: Task, w: Words) {
   if (!task.chat) return null
   const name = task.chat.kind === 'home' ? 'home' : task.chat.kind === 'automation' ? 'bolt' : 'chat'
-  return h('span.chat-chip', { title: w.chatLabel + ': ' + task.chat.title }, icon(name), h('span', null, task.chat.title))
+  return h(
+    'span.chat-chip',
+    { title: w.chatLabel + ': ' + task.chat.title },
+    icon(name),
+    h('span', null, task.chat.title),
+  )
 }
 
 const blockerIcon: Record<Blocker['kind'], string> = {
@@ -144,7 +150,9 @@ export function subIssues(task: Task, ctx: Ctx) {
               },
               workerGlyph(w),
               h('span.sub-title', null, w.title),
-              w.workspace?.children.length ? h('span.sub-kids', null, icon('branch'), w.workspace.children.length) : null,
+              w.workspace?.children.length
+                ? h('span.sub-kids', null, icon('branch'), w.workspace.children.length)
+                : null,
               h('span.sub-age', null, ago(w.settledAt ?? w.startedAt, ctx.now, ctx.locale)),
             ),
           )
@@ -201,7 +209,11 @@ export function card(task: Task, ctx: Ctx) {
       null,
       h('span.num', null, '#' + task.number),
       chatChip(task, ctx.w),
-      h('span.age', { title: when(task.lastActivityAt, ctx.locale) }, ago(isClosed(task.status) ? (task.closedAt ?? task.lastActivityAt) : task.lastActivityAt, ctx.now, ctx.locale)),
+      h(
+        'span.age',
+        { title: when(task.lastActivityAt, ctx.locale) },
+        ago(isClosed(task.status) ? (task.closedAt ?? task.lastActivityAt) : task.lastActivityAt, ctx.now, ctx.locale),
+      ),
     ),
     h('div.card-title', null, task.title),
     extra.length ? h('div.blocked-tag', null, icon('block'), ctx.w.blocked) : null,

@@ -84,7 +84,12 @@ export function statusGlyph(kind: string, fraction = 0): SVGSVGElement {
     dot.setAttribute('class', 'fill')
     svg.appendChild(dot)
     const mark = document.createElementNS(ns, 'path')
-    mark.setAttribute('d', kind === 'failed' || kind === 'canceled' || kind === 'stopped' ? 'M5.5 5.5l5 5M10.5 5.5l-5 5' : 'M5 8.2l2 2 4-4.2')
+    mark.setAttribute(
+      'd',
+      kind === 'failed' || kind === 'canceled' || kind === 'stopped'
+        ? 'M5.5 5.5l5 5M10.5 5.5l-5 5'
+        : 'M5 8.2l2 2 4-4.2',
+    )
     mark.setAttribute('class', 'mark')
     svg.appendChild(mark)
   }

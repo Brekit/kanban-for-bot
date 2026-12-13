@@ -2,6 +2,18 @@
 
 Kanban for Bot (called Bot Task Board before its first public release) is a fork of [Bot Kanban Board](https://github.com/guilatrova/bot-kanban-board) 0.15.3 by Guilherme Latrova. Versions below are this fork's own.
 
+## 0.3.0
+
+- **Fixed: no board for a new bot on a server.** Orca driven from a paired computer: **Open Kanban for Bot** could not create `Tasks.botboard` in the server bot's home, opened an empty "file not found" tab and logged success. The file is now created on the computer the bot lives on, and a failure to create it is reported.
+- **The board is a web page** served by the computer the bot lives on, installed and started by the plugin, with a key in the link, read-only, and refusing public addresses by default.
+- **A Kanban button** in the status bar opens it. It picks the bot in focus, or lets you choose.
+- Commands: **Open Kanban for Bot** now opens the web page. New: **Open Kanban for Bot in the browser**, **Open Kanban for Bot as a tab in Orca**, **Kanban for Bot: stop the web board**. **Needs you** with several questions opens the web board.
+- New settings: **Web board port**, **Web board on public addresses**.
+- No new access is requested. The worker now opens a terminal on a paired server, writes `~/.orca/kanban-for-bot/` on the bot's computer and starts a process there that listens on the network.
+- A press reads the bots and paired servers again, so a bot created a moment ago or a server paired anew is found at once.
+- Run on a Linux (arm64) headless server as well as macOS.
+- On Windows, `orca://` links are handed to the system with `rundll32`.
+
 ## 0.2.0 — first public release
 
 - **Renamed to Kanban for Bot** (id `kanban-for-bot`, store key `brekit.kanban-for-bot`, repository `Brekit/kanban-for-bot`); it was Bot Task Board (`bot-task-board`). Commands are now **Open Kanban for Bot** and **Kanban for Bot: go to what needs you**. Board files keep the `.botboard` extension and their `kind`, so existing `Tasks.botboard` files open unchanged.

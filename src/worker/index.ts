@@ -1,17 +1,21 @@
 // Worker: reads a bot's board for the editor tabs that show it, keeps visible ones fresh, runs
-// the palette commands and the "Needs you" status bar item. It never writes to bots or items.
+// the commands and the status bar items (the web board button and "Needs you"). It never writes to
+// bots or items.
 import { createHash } from 'node:crypto'
 import type { OrcaWorkerApi } from 'orca/worker'
 import type { ClosedRange, Snapshot } from '../core/model'
 import { itemLink } from '../core/board'
 import { demoSnapshot } from '../core/demo'
+import { DEFAULT_PORT } from '../core/web'
 import { chunkChars, replyBytes, type BoardReply, type BoardTarget } from '../protocol'
 import { runner } from './cli'
-import { discovery as makeDiscovery, localLabel } from './discovery'
-import { openBoard, focusedBot } from './open-board'
+import { discovery as makeDiscovery, localLabel, type FoundBot } from './discovery'
+import { openBoard } from './open-board'
 import { memo, readBot } from './read-bot'
 import { clip, needsYouStatus } from './status'
 import { openItem, systemOpener, type Opener } from './jump'
+import { webBoard } from './web'
+import { webCommands } from './web-commands'
 
 interface Watch {
   target: BoardTarget
@@ -24,7 +28,10 @@ interface Watch {
   error: string | null
 }
 
-export const revOf = (s: Snapshot) => createHash('sha1').update(JSON.stringify({ ...s, fetchedAt: 0 })).digest('hex')
+export const revOf = (s: Snapshot) =>
+  createHash('sha1')
+    .update(JSON.stringify({ ...s, fetchedAt: 0 }))
+    .digest('hex')
 
 export default async function activate(orca: OrcaWorkerApi, opener: Opener = systemOpener) {
   let settings = await orca.settings.get()
@@ -70,7 +77,16 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
   orca.panels.handle('board.get', async (input, { panel }) => {
     let watch = watches.get(input.botId)
     if (!watch) {
-      watch = { target: input, range: input.range, panels: new Map(), snapshot: null, rev: '', readAt: 0, reading: null, error: null }
+      watch = {
+        target: input,
+        range: input.range,
+        panels: new Map(),
+        snapshot: null,
+        rev: '',
+        readAt: 0,
+        reading: null,
+        error: null,
+      }
       watches.set(input.botId, watch)
     }
     watch.panels.set(panel.id, true)
@@ -131,38 +147,34 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
       try {
         return succeeded(await openItem(opener, input.botId, input.number))
       } catch (error) {
-        throw Error(await report(Error(`Could not hand ${itemLink(input.botId, input.number)} to Orca: ${String(error)}`)))
+        throw Error(
+          await report(Error(`Could not hand ${itemLink(input.botId, input.number)} to Orca: ${String(error)}`)),
+        )
       }
     }
     if (isDemo(input)) return 'Demo data: no workspace to open.'
     try {
-      return succeeded(await openBoard(orca, read, await discovery.find(input.botId, input.bot), log))
+      return succeeded(await openTab(await discovery.find(input.botId, input.bot)))
     } catch (error) {
       throw Error(await report(error))
     }
   })
 
-  async function openFor(found: Awaited<ReturnType<typeof focusedBot>>) {
-    if (found) return openBoard(orca, read, found, log)
-    const all = await discovery.all()
-    const wanted = String(settings.defaultBot || '')
-    const target = (wanted && all.find((f) => f.bot.name === wanted)) || all[0]
-    if (!target) {
-      const why = discovery.problems().join('; ')
-      throw Error(
-        'Found no bots on this computer or a paired Orca server.' +
-          (why ? ` Could not read: ${why}.` : ' Check that the server with your bots is paired and connected.'),
-      )
-    }
-    log(`open: no bot workspace in focus; opening ${wanted && target.bot.name === wanted ? 'the default bot' : 'the first bot'}, ${target.bot.name}`)
-    return openBoard(orca, read, target, log)
-  }
+  const web = webBoard({
+    run,
+    read,
+    log,
+    orcaConfigured: () => String(settings.orcaPath || ''),
+    port: () => Number(settings.webPort) || DEFAULT_PORT,
+    allowPublic: () => settings.webPublic === true,
+  })
+  const openTab = (found: FoundBot) => openBoard(orca, read, found, log, web.writeBoardFile)
   /** A failure the owner must see: the plugin log, a red status bar item in Orca's window, and
    *  an OS notification (which macOS may not show while Orca is in front). */
-  const report = async (error: unknown) => {
+  const report = async (error: unknown, item?: string) => {
     const text = error instanceof Error ? error.message : String(error)
     log(`failed: ${text}`)
-    await status.alert('Kanban for Bot: could not open', text)
+    await status.alert('Kanban for Bot: could not open', text, item)
     const shown = (await orca.host
       .call('notifications.show', { title: 'Kanban for Bot could not open the board', body: clip(text, 1000) })
       .catch((e: unknown) => (log(`notifications.show failed: ${String(e)}`), null))) as { delivered?: boolean } | null
@@ -186,18 +198,40 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
         return report(error)
       }
     })
-  command('kanban-for-bot.open', async () => openFor(await focusedBot(orca, read, discovery, log)))
-  command('kanban-for-bot.needs-you', async () => {
+
+  const boards = webCommands({
+    orca,
+    web,
+    read,
+    discovery,
+    status,
+    opener,
+    log,
+    demo,
+    defaultBot: () => String(settings.defaultBot || ''),
+    report,
+  })
+  const button = (name: string, body: () => Promise<string>) =>
+    orca.commands.register(name, async () => {
+      log(`${name}: start`)
+      status.clearAlert()
+      return await body()
+    })
+  button('kanban-for-bot.web', () => boards.open())
+  button('kanban-for-bot.open', () => boards.open())
+  command('kanban-for-bot.tab', async () => openTab(await boards.require()))
+  command('kanban-for-bot.stop', () => boards.stop())
+  button('kanban-for-bot.needs-you', async () => {
     const waiting = await status.refresh()
     // One question: straight to it, where Orca shows the quick replies and the reply box.
-    if (waiting.length === 1) return await openItem(opener, waiting[0]!.found.bot.id, waiting[0]!.number)
+    if (waiting.length === 1) return succeeded(await openItem(opener, waiting[0]!.found.bot.id, waiting[0]!.number))
     if (waiting.length > 1) {
       const counts = new Map<string, number>()
       for (const w of waiting) counts.set(w.found.bot.id, (counts.get(w.found.bot.id) ?? 0) + 1)
       const top = [...counts].sort((a, b) => b[1] - a[1])[0]![0]
-      return await openBoard(orca, read, waiting.find((w) => w.found.bot.id === top)!.found, log)
+      return boards.open(waiting.find((w) => w.found.bot.id === top)!.found)
     }
-    return await openFor(await focusedBot(orca, read, discovery, log))
+    return boards.open()
   })
 
   // Visible boards refresh on a timer and soon after agents change status; the status bar on a
@@ -210,12 +244,9 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
     }, 3000)
   }
   orca.events.on('agent.status.changed', nudge)
-  const tick = setInterval(
-    () => {
-      for (const w of visible()) if (Date.now() - w.readAt >= itemsMs() - 500) void refresh(w)
-    },
-    5000,
-  )
+  const tick = setInterval(() => {
+    for (const w of visible()) if (Date.now() - w.readAt >= itemsMs() - 500) void refresh(w)
+  }, 5000)
   const itemsMs = () => Math.max(15, Number(settings.itemsSeconds) || 30) * 1000
   const statusMs = () => Math.max(30, Number(settings.statusSeconds) || 60) * 1000
   let statusTimer: ReturnType<typeof setTimeout>
@@ -226,6 +257,7 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
   }
   statusLoop()
   return () => {
+    boards.close()
     clearInterval(tick)
     clearTimeout(statusTimer)
     clearTimeout(soon)

@@ -22,7 +22,10 @@ function worker(ref: string, title: string, state: Worker['state'], at: number, 
     neverStarted: false,
     startedAt: at,
     settledAt: state === 'working' ? null : at + H / 2,
-    report: state === 'completed' ? { subject: 'Done: ' + title.toLowerCase(), body: 'Checked and tested; notes attached.' } : null,
+    report:
+      state === 'completed'
+        ? { subject: 'Done: ' + title.toLowerCase(), body: 'Checked and tested; notes attached.' }
+        : null,
     reason: null,
     pr: null,
     progress: null,
@@ -39,7 +42,14 @@ const ws = (name: string, agents: WorkspaceNode['agents'] = [], children: Worksp
   children,
 })
 
-function task(number: number, title: string, status: Task['status'], chat: Task['chat'], at: number, extra: Partial<Task> = {}): Task {
+function task(
+  number: number,
+  title: string,
+  status: Task['status'],
+  chat: Task['chat'],
+  at: number,
+  extra: Partial<Task> = {},
+): Task {
   return {
     number,
     uid: 'demo-' + number,
@@ -88,14 +98,20 @@ export function demoSnapshot(now = Date.now()): Snapshot {
       ],
     }),
     task(102, 'Confirm the beta tester list for 2.4', 'needs_you', chats.home, now - 26 * H, {
-      question: { text: 'The 2.4 beta goes to the 40 testers from 2.3. Should anyone be added or removed?', decisions: [] },
+      question: {
+        text: 'The 2.4 beta goes to the 40 testers from 2.3. Should anyone be added or removed?',
+        decisions: [],
+      },
     }),
     task(103, 'Publish Pebble 2.4 to the beta channel', 'waiting', chats.release, now - 5 * H, {
       wait: { text: 'Store review of build 2.4 (412)', at: now - 5 * H },
-      links: [{ kind: 'automation', ref: 'demo-automation-1', label: 'Check the review status every hour', active: true }],
+      links: [
+        { kind: 'automation', ref: 'demo-automation-1', label: 'Check the review status every hour', active: true },
+      ],
     }),
     task(104, 'Sync engine: merge offline edits', 'in_progress', chats.home, now - H / 3, {
-      doneMeans: 'Two devices edit the same note offline, reconnect, and both edits survive. End-to-end tests are green.',
+      doneMeans:
+        'Two devices edit the same note offline, reconnect, and both edits survive. End-to-end tests are green.',
       workers: [
         worker('demo-w-104a', 'Agree on the merge rules', 'completed', now - 30 * H),
         worker('demo-w-104b', 'Server: store edit history', 'completed', now - 20 * H),
@@ -153,7 +169,9 @@ export function demoSnapshot(now = Date.now()): Snapshot {
       madeBy: { botId: 'demo-scout', name: 'Scout', chatId: 'demo-scout-home' },
       closeNote: 'Published with the new data retention section.',
     }),
-    task(91, 'Old note export format', 'canceled', chats.mobile, now - 3 * 24 * H, { closeNote: 'Replaced by Markdown export.' }),
+    task(91, 'Old note export format', 'canceled', chats.mobile, now - 3 * 24 * H, {
+      closeNote: 'Replaced by Markdown export.',
+    }),
     task(80, 'Tag colors', 'done', chats.web, now - 10 * 24 * H),
   ]
   return {

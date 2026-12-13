@@ -9,6 +9,8 @@ import { boardView } from './board-view'
 import type { Ctx, ViewState } from './context'
 import { h } from './dom'
 
+/** Set by the web page (web-shim.ts); absent inside Orca. */
+const web = globalThis as { kfbPicker?: () => HTMLElement }
 const root = document.getElementById('app') ?? document.body.appendChild(h('div', { id: 'app' }))
 // Read on every render: Orca's frame shell learns the locale from its `hello`, after this module runs.
 const currentLocale = () => (typeof orca !== 'undefined' && orca.locale) || navigator.language || 'en'
@@ -26,7 +28,7 @@ function failure(text: string, retry?: () => void) {
       { role: 'alert' },
       h('strong', null, w.loadFailed),
       h('p', null, text),
-      h('p.hint', null, w.logsHint),
+      h('p.hint', null, web.kfbPicker ? w.webHint : w.logsHint),
       retry ? h('button.answer', { type: 'button', onclick: retry }, w.refresh) : null,
     ),
   )
@@ -45,7 +47,11 @@ async function readFile(): Promise<BoardFile> {
 /** Who the worker reads for this file; a demo file says so. */
 const targetOf = (file: BoardFile) => ({ botId: file.botId, bot: file.bot, ...(file.demo ? { demo: true } : {}) })
 
-async function fetchBoard(file: BoardFile, range: ClosedRange, fresh: boolean): Promise<{ rev: string; snapshot: Snapshot }> {
+async function fetchBoard(
+  file: BoardFile,
+  range: ClosedRange,
+  fresh: boolean,
+): Promise<{ rev: string; snapshot: Snapshot }> {
   const target = targetOf(file)
   const reply: BoardReply = await orca.plugin.request('board.get', { ...target, range, fresh }, { timeoutMs: 120_000 })
   if ('snapshot' in reply) return reply
@@ -84,7 +90,9 @@ async function start() {
   try {
     file = await readFile()
   } catch (error) {
-    return failure(String(error instanceof Error ? error.message : error))
+    // On the web page the cause is usually passing (Orca or the server was down): offer a retry.
+    const retry = web.kfbPicker ? () => location.reload() : undefined
+    return failure(String(error instanceof Error ? error.message : error), retry)
   }
   const stateKey = 'view:' + file.botId
   const state = file.demo && file.view ? viewOf(file.view, true) : await loadState(stateKey)
@@ -123,7 +131,9 @@ async function start() {
         .then(tell, (e: unknown) => tell(String(e instanceof Error ? e.message : e)))
     },
     openHome: () => {
-      void orca.plugin.request('board.open', { ...targetOf(file), kind: 'home' }).then(tell, (e: unknown) => tell(String(e)))
+      void orca.plugin
+        .request('board.open', { ...targetOf(file), kind: 'home' })
+        .then(tell, (e: unknown) => tell(String(e)))
     },
     setFilter: (filter) => {
       state.filter = filter
@@ -149,7 +159,9 @@ async function start() {
     const boardScroll = root.querySelector<HTMLElement>('.board')?.scrollLeft ?? 0
     const drawerScroll = root.querySelector<HTMLElement>('.drawer')?.scrollTop ?? 0
     const locale = currentLocale()
-    root.replaceChildren(boardView({ snapshot, w: words(locale), locale, now: Date.now(), state, act }))
+    root.replaceChildren(
+      boardView({ snapshot, w: words(locale), locale, now: Date.now(), state, act, picker: web.kfbPicker }),
+    )
     root.querySelectorAll<HTMLElement>('.col-body').forEach((el, i) => (el.scrollTop = scroll[i] ?? 0))
     const board = root.querySelector<HTMLElement>('.board')
     if (board) board.scrollLeft = boardScroll
@@ -178,16 +190,21 @@ async function start() {
     if (push.botId === file.botId && push.rev !== rev && !document.hidden) void load(false)
   })
   orca.document?.onDidChange(() => {
-    void readFile().then((next) => {
-      if (next.botId === file.botId) return
-      file = next
-      snapshot = null
-      rev = ''
-      void load(true)
-    }, () => undefined)
+    void readFile().then(
+      (next) => {
+        if (next.botId === file.botId) return
+        file = next
+        snapshot = null
+        rev = ''
+        void load(true)
+      },
+      () => undefined,
+    )
   })
   document.addEventListener('visibilitychange', () => {
-    void orca.plugin.request('board.visibility', { ...targetOf(file), visible: !document.hidden }).catch(() => undefined)
+    void orca.plugin
+      .request('board.visibility', { ...targetOf(file), visible: !document.hidden })
+      .catch(() => undefined)
     if (!document.hidden) void load(false)
   })
   document.addEventListener('keydown', (e) => {

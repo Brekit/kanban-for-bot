@@ -5,11 +5,17 @@ import { itemLink } from '../core/board'
 
 export type Opener = (url: string) => Promise<void>
 
-/** Hands an `orca://` link to the OS, which gives it to the Orca app on this computer: the app the
- *  owner is looking at, even when the bot lives on a paired server. */
+/** Hands a link to the OS on this computer: an `http://` one opens in the browser, an `orca://` one
+ *  in the Orca app the owner is looking at, even when the bot lives on a paired server. */
 export const systemOpener: Opener = async (url) => {
-  const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open'
-  await promisify(execFile)(command, [url], { timeout: 10_000 })
+  const [command, ...args] =
+    process.platform === 'darwin'
+      ? ['open']
+      : process.platform === 'win32'
+        ? // `explorer` drops the fragment of a link, which is where the board's key is.
+          ['rundll32', 'url.dll,FileProtocolHandler']
+        : ['xdg-open']
+  await promisify(execFile)(command!, [...args, url], { timeout: 10_000 })
 }
 
 /** Orca's item view: the question with its quick replies and the reply box, beside a link to the

@@ -15,12 +15,19 @@ beforeAll(async () => {
       get: async () => ({ content: { kind: 'text', text: serializeBoardFile({ bot: 'Nova', botId: 'demo-bot' }) } }),
       onDidChange: () => () => undefined,
     },
-    storage: { get: async (k: string) => stored.get(k) ?? null, set: async (k: string, v: unknown) => void stored.set(k, v) },
+    storage: {
+      get: async (k: string) => stored.get(k) ?? null,
+      set: async (k: string, v: unknown) => void stored.set(k, v),
+    },
     plugin: {
       on: () => () => undefined,
       request: async (name: string, input: Record<string, unknown>) => {
         requests.push([name, input])
-        if (name === 'board.get') return { rev: 'r-' + String(input.range), snapshot: { ...demoSnapshot(NOW), range: input.range as ClosedRange } }
+        if (name === 'board.get')
+          return {
+            rev: 'r-' + String(input.range),
+            snapshot: { ...demoSnapshot(NOW), range: input.range as ClosedRange },
+          }
         if (name === 'board.open') return 'Opened item #' + String(input.number)
         return null
       },
@@ -84,7 +91,10 @@ describe('editor', () => {
     const chip = card(104).querySelector('.progress')!
     expect(text(chip)).toContain('3/5')
     click(chip)
-    const subs = await waitFor(() => { const list = Array.from(card(104).querySelectorAll('.sub')); return list.length ? list : null })
+    const subs = await waitFor(() => {
+      const list = Array.from(card(104).querySelectorAll('.sub'))
+      return list.length ? list : null
+    })
     expect(subs.length).toBe(5)
     click(subs[0]!)
     const parent = await waitFor(() => document.querySelector('.drawer .parent-link'))

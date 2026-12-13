@@ -68,14 +68,25 @@ export const openItems = {
         eventId: 'e9',
         text: 'Which buttons?\nA or B',
         gist: 'Which buttons?',
-        decisions: [{ question: 'Which buttons?', replies: [{ label: 'A', recommended: true }, { label: 'B', detail: 'heavier' }] }],
+        decisions: [
+          {
+            question: 'Which buttons?',
+            replies: [
+              { label: 'A', recommended: true },
+              { label: 'B', detail: 'heavier' },
+            ],
+          },
+        ],
       },
     }),
     item(86, 'waiting', {
       chat: { id: 'chat-back', kind: 'chat', title: 'Backend' },
       wait: { text: 'Hosting access', at: NOW - 3 * H },
     }),
-    item(87, 'planned', { chat: { id: 'chat-auto', kind: 'automation', title: 'Nightly digest' }, snoozedUntil: NOW + 5 * H }),
+    item(87, 'planned', {
+      chat: { id: 'chat-auto', kind: 'automation', title: 'Nightly digest' },
+      snoozedUntil: NOW + 5 * H,
+    }),
   ],
   counts: { in_progress: 1, needs_you: 1, waiting: 1, planned: 1 },
 }
@@ -111,7 +122,15 @@ export const chats = {
 export const work = {
   botName: 'Nova',
   items: [
-    { id: 'w1', title: 'Worker dsp_b', agent: 'codex', state: 'working', dispatchId: 'dsp_b', workspace: 'sync-round', progressNote: 'Half way' },
+    {
+      id: 'w1',
+      title: 'Worker dsp_b',
+      agent: 'codex',
+      state: 'working',
+      dispatchId: 'dsp_b',
+      workspace: 'sync-round',
+      progressNote: 'Half way',
+    },
   ],
   workspaces: [],
 }
@@ -165,4 +184,7 @@ export const taskList = {
     { id: 'task_0', status: 'pending', task_title: 'Root', parent_id: null, deps: '[]' },
   ],
 }
-export const gateList = { gates: [{ id: 'gate_1', task_id: 'task_2', question: 'Ship to prod?', status: 'pending' }], runId: 'run_1' }
+export const gateList = {
+  gates: [{ id: 'gate_1', task_id: 'task_2', question: 'Ship to prod?', status: 'pending' }],
+  runId: 'run_1',
+}

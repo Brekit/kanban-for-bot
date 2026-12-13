@@ -45,6 +45,13 @@ const en = {
   started: 'started',
   settled: 'ended',
   loading: 'Reading the board…',
+  pickBot: 'Bot',
+  noKey: 'This link has no valid key. Open the board with the Kanban button in Orca.',
+  serverGone: 'The board server is not answering. Press the Kanban button in Orca again: it starts the server anew.',
+  noBots: 'There are no bots on this server.',
+  opening: 'Opening Orca… If nothing happens, allow your browser to open Orca.',
+  demoNoOpen: 'Demo data: there is nothing to open in Orca.',
+  webHint: 'Press the Kanban button in Orca to try again. Server log: ~/.orca/kanban-for-bot/server.log',
   loadFailed: 'The board could not be loaded',
   logsHint: 'Details: orca plugin logs brekit.kanban-for-bot (installed from a folder: local.kanban-for-bot)',
 }
@@ -92,13 +99,34 @@ const ru: Words = {
   started: 'начат',
   settled: 'завершён',
   loading: 'Читаю доску…',
+  pickBot: 'Бот',
+  noKey: 'В этой ссылке нет действующего ключа. Откройте доску кнопкой Kanban в Orca.',
+  serverGone: 'Сервер доски не отвечает. Нажмите кнопку Kanban в Orca ещё раз: она запустит сервер заново.',
+  noBots: 'На этом сервере нет ботов.',
+  opening: 'Открываю Orca… Если ничего не происходит, разрешите браузеру открыть Orca.',
+  demoNoOpen: 'Демо-данные: открывать в Orca нечего.',
+  webHint: 'Нажмите кнопку Kanban в Orca, чтобы повторить. Журнал на сервере: ~/.orca/kanban-for-bot/server.log',
   loadFailed: 'Не удалось загрузить доску',
   logsHint: 'Подробности: orca plugin logs brekit.kanban-for-bot (установлен из папки: local.kanban-for-bot)',
 }
 
 const workerStates: Record<'en' | 'ru', Record<WorkerState, string>> = {
-  en: { working: 'working', completed: 'completed', failed: 'failed', stopped: 'stopped', unknown: 'unknown', missing: 'missing' },
-  ru: { working: 'в работе', completed: 'завершён', failed: 'упал', stopped: 'остановлен', unknown: 'неизвестно', missing: 'не найден' },
+  en: {
+    working: 'working',
+    completed: 'completed',
+    failed: 'failed',
+    stopped: 'stopped',
+    unknown: 'unknown',
+    missing: 'missing',
+  },
+  ru: {
+    working: 'в работе',
+    completed: 'завершён',
+    failed: 'упал',
+    stopped: 'остановлен',
+    unknown: 'неизвестно',
+    missing: 'не найден',
+  },
 }
 export const workerStateWord = (w: Words, state: WorkerState) => workerStates[w === ru ? 'ru' : 'en'][state]
 
