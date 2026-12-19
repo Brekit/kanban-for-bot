@@ -7,7 +7,7 @@ import { demoOverview } from '../src/core/demo-overview'
 import { proofOf } from '../src/server/http'
 import { door as makeDoor, type Door, type DoorData } from '../src/worker/door'
 import { tickets as makeTickets } from '../src/worker/tickets'
-import { freePort } from './free-port'
+import { freePort, isFree } from './free-port'
 
 const PAGE = '<!doctype html><script>1</script>'
 
@@ -66,7 +66,7 @@ describe('the loopback door', () => {
   afterEach(async () => {
     for (const d of running.splice(0)) await d.close()
   })
-  async function up(_base: number, extra: { demo?: () => boolean } = {}) {
+  async function up(extra: { demo?: () => boolean; port?: number } = {}) {
     const tickets = makeTickets()
     const data = baseData()
     const logs: string[] = []
@@ -79,7 +79,7 @@ describe('the loopback door', () => {
       log: (l) => logs.push(l),
       alert: (a) => alerts.push(a),
       ...extra,
-    }).start(await freePort())
+    }).start(extra.port ?? (await freePort()))
 
     running.push(d)
     const here = (extra: Record<string, string | undefined> = {}) => ({
@@ -104,7 +104,7 @@ describe('the loopback door', () => {
   }
 
   it('answers /ping with a proof of the door’s key, an instance new at every start, and 400 to a bare ping', async () => {
-    const a = await up(47980)
+    const a = await up()
     const nonce = 'ab'.repeat(16)
     const first = await call(a.d.port, 'GET', `/ping?c=${nonce}`, { headers: { host: `127.0.0.1:${a.d.port}` } })
     expect(first.status).toBe(200)
@@ -117,14 +117,14 @@ describe('the loopback door', () => {
       expect((await call(a.d.port, 'GET', bad, { headers: { host: `127.0.0.1:${a.d.port}` } })).status).toBe(400)
     await a.d.close()
     running.pop()
-    const b = await up(47980)
+    const b = await up()
     const second = await call(b.d.port, 'GET', `/ping?c=${nonce}`, { headers: { host: `127.0.0.1:${b.d.port}` } })
     expect(second.json.instance).not.toBe(first.json.instance)
     expect(b.d.pingKey).not.toBe(a.d.pingKey)
   })
 
   it('answers 400 to a request target that is not a path, and stays alive for the next request', async () => {
-    const a = await up(47994)
+    const a = await up()
     const raw = (target: string) =>
       new Promise<string>((resolve) => {
         let text = ''
@@ -142,7 +142,7 @@ describe('the loopback door', () => {
   })
 
   it('answers /ping at once while the worker is busy reading bots', async () => {
-    const a = await up(47991)
+    const a = await up()
     const { token } = await a.session()
     a.data.overview = () => new Promise(() => undefined)
     void call(a.d.port, 'GET', '/api/overview', {
@@ -157,7 +157,7 @@ describe('the loopback door', () => {
   })
 
   it('logs a trade, a ping from a program and a refusal, by name only', async () => {
-    const a = await up(47990)
+    const a = await up()
     await a.session()
     await call(a.d.port, 'GET', `/ping?c=${'ef'.repeat(16)}`, { headers: { host: `127.0.0.1:${a.d.port}` } })
     await a.post('/api/session', { ticket: 'C'.repeat(43) })
@@ -177,7 +177,7 @@ describe('the loopback door', () => {
   })
 
   it('serves the page with a policy and no Access-Control header anywhere', async () => {
-    const a = await up(47981)
+    const a = await up()
     const page = await call(a.d.port, 'GET', '/', { headers: a.here({ origin: undefined, 'content-type': undefined }) })
     expect(page.status).toBe(200)
     expect(page.text).toBe(PAGE)
@@ -197,17 +197,17 @@ describe('the loopback door', () => {
   })
 
   it('tells the page whether it is the window’s and whether the Demo data setting is on', async () => {
-    const a = await up(47993, { demo: () => true })
+    const a = await up({ demo: () => true })
     const plain = await a.post('/api/session', { ticket: a.tickets.issue().ticket })
     expect(plain.json).toMatchObject({ window: false, demo: true })
     const win = await a.post('/api/session', { ticket: a.tickets.issue(undefined, ['read'], 12, 'window').ticket })
     expect(win.json).toMatchObject({ window: true })
-    const off = await up(47994)
+    const off = await up()
     expect((await off.post('/api/session', { ticket: off.tickets.issue().ticket })).json.demo).toBe(false)
   })
 
   it('trades a ticket for a session once; a second try is 409 and tells the owner', async () => {
-    const a = await up(47982)
+    const a = await up()
     const s = await a.session()
     expect(s.reply.status).toBe(200)
     expect(s.reply.json).toMatchObject({
@@ -239,7 +239,7 @@ describe('the loopback door', () => {
   })
 
   it('serves the overview, bots and board to a live session, with demo data when asked', async () => {
-    const a = await up(47983)
+    const a = await up()
     const { token } = await a.session()
     const get = (path: string) =>
       call(a.d.port, 'GET', path, {
@@ -255,7 +255,7 @@ describe('the loopback door', () => {
   })
 
   it('runs the header checks in order, each refusal in fixed words', async () => {
-    const a = await up(47984)
+    const a = await up()
     const ok = { ticket: a.tickets.issue().ticket }
     const body = JSON.stringify(ok)
     const send = (headers: Record<string, string | undefined>, method = 'POST', path = '/api/session', text = body) =>
@@ -284,7 +284,7 @@ describe('the loopback door', () => {
   })
 
   it('stops requests with no session after 10 failed tries in a minute with 429 and Retry-After', async () => {
-    const a = await up(47985)
+    const a = await up()
     const none = { headers: a.here({ 'content-type': undefined, origin: undefined }) }
     for (let i = 0; i < 10; i++) expect((await call(a.d.port, 'GET', '/api/bots', none)).status).toBe(401)
     const blocked = await call(a.d.port, 'GET', '/api/bots', none)
@@ -293,7 +293,7 @@ describe('the loopback door', () => {
   })
 
   it('never lets noise shut out the ping, the page, a page with a live session or a fresh hand-over', async () => {
-    const a = await up(47990)
+    const a = await up()
     const live = await a.session()
     const none = { headers: a.here({ 'content-type': undefined, origin: undefined }) }
     for (let i = 0; i < 25; i++) await call(a.d.port, 'GET', '/api/bots', none)
@@ -312,7 +312,7 @@ describe('the loopback door', () => {
   })
 
   it('wrong tickets are counted apart, and only the trade waits for them', async () => {
-    const a = await up(47991)
+    const a = await up()
     for (let i = 0; i < 60; i++) expect((await a.post('/api/session', { ticket: 'B'.repeat(43) })).status).toBe(401)
     expect((await a.post('/api/session', { ticket: 'B'.repeat(43) })).status).toBe(429)
     const none = { headers: a.here({ 'content-type': undefined, origin: undefined }) }
@@ -320,7 +320,7 @@ describe('the loopback door', () => {
   })
 
   it('lets a page switch what Orca shows 10 times a minute, not more', async () => {
-    const a = await up(47992)
+    const a = await up()
     const { token } = await a.session()
     const auth = { authorization: `Bearer ${token}` }
     for (let i = 0; i < 10; i++)
@@ -329,7 +329,7 @@ describe('the loopback door', () => {
   })
 
   it('opens an item through the plugin for a live session: bot and item are checked, extra fields refused', async () => {
-    const a = await up(47986)
+    const a = await up()
     const { token } = await a.session()
     const auth = { authorization: `Bearer ${token}` }
     expect((await a.post('/api/open', { botId: 'bot-1', number: 41 })).status).toBe(401)
@@ -345,7 +345,7 @@ describe('the loopback door', () => {
   })
 
   it('ends a session on request, and never puts a ticket or token in a log, an alert or an error', async () => {
-    const a = await up(47987)
+    const a = await up()
     const s = await a.session()
     const bad = await a.post('/api/session', { ticket: 'SECRET'.padEnd(43, 'x') })
     const end = await a.post('/api/session/end', {}, { authorization: `Bearer ${s.token}` })
@@ -361,7 +361,7 @@ describe('the loopback door', () => {
   })
 
   it('answers a failure of the data in fixed words and logs only its name', async () => {
-    const a = await up(47988)
+    const a = await up()
     const { token } = await a.session()
     a.data.bots = async () => {
       throw Error(`orca died with ${token}`)
@@ -376,8 +376,11 @@ describe('the loopback door', () => {
   })
 
   it('takes the next free port when its own is taken', async () => {
-    const a = await up(47989)
-    const b = await up(47989)
+    // Hold the first listener open and request its actual port again. Two independent
+    // ephemeral allocations need not be consecutive, particularly on Linux.
+    let a = await up()
+    while (a.d.port >= 65_535 || !(await isFree(a.d.port + 1))) a = await up()
+    const b = await up({ port: a.d.port })
     expect(b.d.port).toBe(a.d.port + 1)
     vi.useRealTimers()
   })
