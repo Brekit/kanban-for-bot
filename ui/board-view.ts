@@ -131,6 +131,7 @@ export function boardView(ctx: Ctx) {
         ),
       ),
     ),
+    ctx.state.selected ? h('div.scrim', { onclick: ctx.act.close }) : null,
     drawer(ctx),
   )
 }

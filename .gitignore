@@ -1,5 +1,5 @@
-node_modules/
-.orca/
+node_modules
+.orca
 coverage/
 *.log
 .DS_Store

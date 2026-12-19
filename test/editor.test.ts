@@ -60,7 +60,7 @@ describe('editor', () => {
     expect(chips.some((c) => c.startsWith('Web app'))).toBe(true)
     expect(chips.at(-1)).toBe('Automations')
     expect(Array.from(document.querySelectorAll('.seg')).map(text)).toEqual(['Today', '7 days', 'All'])
-    expect(requests[0]).toEqual(['board.get', { botId: 'demo-bot', bot: 'Nova', range: 'today', fresh: false }])
+    expect(requests.find(([n]) => n === 'board.get')).toEqual(['board.get', { botId: 'demo-bot', bot: 'Nova', range: 'today', fresh: false }])
   })
 
   it('shows the question and its replies on a Needs you card; a reply opens the item in Orca', async () => {

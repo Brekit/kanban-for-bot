@@ -5,7 +5,8 @@ import { parseBoardFile, serializeBoardFile } from '../src/core/boardfile'
 import { demoSnapshot } from '../src/core/demo'
 import { words } from '../src/core/labels'
 import type { Snapshot } from '../src/core/model'
-import { itemsPage, orchestrationOf, roster, runTasks, gates, trees, workerShow, task } from '../src/core/normalize'
+import { trees } from '../src/core/agents'
+import { itemsPage, orchestrationOf, roster, runTasks, gates, workerShow, task } from '../src/core/normalize'
 import * as f from './fixtures'
 
 const snapshot = (): Snapshot => ({
@@ -42,8 +43,8 @@ describe('normalize', () => {
   })
   it('skips roster mirrors of another server’s bots', () => {
     expect(roster(f.roster)).toEqual([
-      { id: f.BOT_ID, name: 'Nova', server: null },
-      { id: 'other', name: 'Mirror', server: { on: 'env-1', name: 'Studio' } },
+      expect.objectContaining({ id: f.BOT_ID, name: 'Nova', server: null }),
+      expect.objectContaining({ id: 'other', name: 'Mirror', server: { on: 'env-1', name: 'Studio' } }),
     ])
   })
   it('builds the workspace tree and the bot home’s chat agents', () => {

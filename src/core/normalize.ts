@@ -1,7 +1,6 @@
 // Parses `orca … --json` results into the board model. Every reader tolerates missing optional
 // fields (older hosts send fewer) and throws only when a required field is absent.
 import type {
-  AgentRow,
   Chat,
   ChatKind,
   Decision,
@@ -12,25 +11,10 @@ import type {
   Task,
   Worker,
   WorkerState,
-  WorkspaceNode,
 } from './model'
 
-export type Row = Record<string, unknown>
-export function obj(value: unknown): Row {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Expected an object')
-  return value as Row
-}
-export const rows = (value: unknown): Row[] =>
-  Array.isArray(value) ? value.filter((v): v is Row => !!v && typeof v === 'object' && !Array.isArray(v)) : []
-const opt = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null)
-const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-const time = (v: unknown) => num(v) ?? (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? Date.parse(v) : null)
-const nested = (v: unknown): Row => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Row) : {})
-function str(row: Row, key: string) {
-  const v = row[key]
-  if (typeof v !== 'string') throw Error('Missing string: ' + key)
-  return v
-}
+import { nested, num, obj, opt, rows, str, time, type Row } from './parse'
+export { obj, rows, type Row }
 
 const statusAliases: Record<string, Status> = {
   needs_you: 'needs_you',
@@ -59,8 +43,7 @@ export function chat(value: unknown): Chat | null {
 
 export function question(value: unknown): Question | null {
   const q = nested(value)
-  const text = opt(q.text)
-  if (!text) return null
+  const text = opt(q.text) ?? ''
   const decisions: Decision[] = rows(q.decisions).map((d) => ({
     question: opt(d.question) ?? '',
     replies: rows(d.replies).map((r) => ({
@@ -76,7 +59,16 @@ export function question(value: unknown): Question | null {
       question: '',
       replies: q.options.map((o) => ({ label: typeof o === 'string' ? o : (opt(nested(o).label) ?? '') })),
     })
-  return { text, ...(opt(q.gist) ? { gist: opt(q.gist)! } : {}), decisions }
+  // A question with no text is still one when it offers decisions or a gist.
+  if (!text && !decisions.length && !opt(q.gist)) return null
+  const images = Array.isArray(q.images) ? q.images.length : num(q.images)
+  return {
+    eventId: opt(q.eventId),
+    ...(images ? { images } : {}),
+    text,
+    ...(opt(q.gist) ? { gist: opt(q.gist)! } : {}),
+    decisions,
+  }
 }
 
 const workerStates: readonly WorkerState[] = ['working', 'completed', 'failed', 'stopped', 'unknown', 'missing']
@@ -145,6 +137,8 @@ export function task(value: unknown): Task {
   return {
     number,
     uid: opt(i.uid) ?? String(number),
+    version: num(i.version) ?? 0,
+    lastEventId: opt(i.lastEventId),
     title: str(i, 'title'),
     description: opt(i.description),
     doneMeans: opt(i.doneMeans),
@@ -165,14 +159,35 @@ export function task(value: unknown): Task {
   }
 }
 
-export function itemsPage(value: unknown): { tasks: Task[]; next: string | null } {
+/** One page of items. With `skip`, an item that does not parse is left out and passed to it. */
+export function itemsPage(
+  value: unknown,
+  skip?: (error: unknown) => void,
+): { tasks: Task[]; next: string | null; counts: Record<string, number> | null } {
   const v = obj(value)
-  return { tasks: rows(v.items).map(task), next: opt(v.nextCursor) }
+  const tasks = rows(v.items).flatMap((i) => {
+    if (!skip) return [task(i)]
+    try {
+      return [task(i)]
+    } catch (error) {
+      skip(error)
+      return []
+    }
+  })
+  const given = Object.entries(nested(v.counts)).filter(([, n]) => typeof n === 'number' && Number.isFinite(n))
+  return {
+    tasks,
+    next: opt(v.nextCursor),
+    counts: given.length ? Object.fromEntries(given as [string, number][]) : null,
+  }
 }
 
 export interface RosterBot {
   id: string
   name: string
+  agent: string | null
+  paused: boolean
+  specialty: string | null
   /** Set when this roster only mirrors a bot that lives on a paired server: `on` is the
    *  selector `--environment` takes for that server (its name, or its id when names clash). */
   server: { on: string; name: string } | null
@@ -185,6 +200,9 @@ export function roster(value: unknown): RosterBot[] {
   return rows(obj(value).bots).map((b) => ({
     id: str(b, 'id'),
     name: str(b, 'name'),
+    agent: opt(b.agent),
+    paused: b.paused === true,
+    specialty: opt(b.specialty),
     server: b.server ? mirrorOf(nested(b.server)) : null,
   }))
 }
@@ -215,83 +233,6 @@ export function workList(value: unknown): Map<string, WorkRow> {
     if (id) out.set(id, { workspace: opt(w.workspace), progress: opt(w.progressNote), agent: opt(w.agent) })
   }
   return out
-}
-
-function agentRows(value: unknown): AgentRow[] {
-  return rows(value).map((a) => ({
-    state: opt(a.state) ?? 'done',
-    title: opt(a.conversationName) ?? opt(a.taskTitle) ?? opt(a.displayName),
-    chatId: opt(a.orcaSessionId),
-    since: time(a.stateStartedAt),
-  }))
-}
-
-/** `orca worktree ps`: the bot's home (path and chat agents) and its workspaces as a tree. */
-export interface Trees {
-  homePath: string | null
-  homeAgents: AgentRow[]
-  byName: Map<string, WorkspaceNode>
-  byId: Map<string, WorkspaceNode>
-}
-export function trees(value: unknown, botName: string): Trees {
-  const all = rows(obj(value).worktrees)
-  const byId = new Map<string, WorkspaceNode>()
-  const childIds = new Map<string, string[]>()
-  let homePath: string | null = null
-  let homeAgents: AgentRow[] = []
-  for (const w of all) {
-    const id = opt(w.worktreeId)
-    if (!id) continue
-    if (w.botHome === true && w.bot === botName) {
-      homePath = opt(w.path)
-      homeAgents = agentRows(w.agents)
-      continue
-    }
-    byId.set(id, {
-      id,
-      name: opt(w.displayName) ?? id,
-      branch: opt(w.branch)?.replace(/^refs\/heads\//, '') ?? null,
-      agents: agentRows(w.agents),
-      children: [],
-    })
-    childIds.set(
-      id,
-      Array.isArray(w.childWorktreeIds) ? w.childWorktreeIds.filter((c): c is string => typeof c === 'string') : [],
-    )
-  }
-  for (const [id, kids] of childIds) {
-    const node = byId.get(id)!
-    node.children = kids.flatMap((k) => (byId.has(k) && k !== id ? [byId.get(k)!] : []))
-  }
-  const byName = new Map<string, WorkspaceNode>()
-  for (const w of all) {
-    const id = opt(w.worktreeId)
-    const node = id ? byId.get(id) : undefined
-    if (node && (w.bot === botName || !byName.has(node.name))) byName.set(node.name, node)
-  }
-  return { homePath, homeAgents, byName, byId }
-}
-
-/** Which bot a workspace path belongs to: its home, or a workspace "under bot …". */
-/** The bot a workspace belongs to, by the id the window and `workspace.readContext` use: the
- *  `worktree ps` row's id, or `identity:<key>` for a Git worktree that has one. */
-export function botOfWorkspace(value: unknown, workspaceId: string): { bot: string; home: boolean } | null {
-  for (const w of rows(obj(value).worktrees)) {
-    const key = opt(nested(w.identity).key)
-    if ((opt(w.worktreeId) === workspaceId || (key && 'identity:' + key === workspaceId)) && opt(w.bot))
-      return { bot: opt(w.bot)!, home: w.botHome === true }
-  }
-  return null
-}
-/** A bot's home workspace on the host that answered: its folder and its workspace id. */
-export function homeRowOf(value: unknown, botName: string): { path: string; workspaceId: string } | null {
-  for (const w of rows(obj(value).worktrees))
-    if (w.botHome === true && w.bot === botName && opt(w.path) && opt(w.worktreeId)) {
-      const key = opt(nested(w.identity).key)
-      const id = opt(w.worktreeId)!
-      return { path: opt(w.path)!, workspaceId: key && !id.startsWith('folder:') ? 'identity:' + key : id }
-    }
-  return null
 }
 
 export interface WorkerShow {

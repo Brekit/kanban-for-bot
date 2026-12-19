@@ -1,6 +1,6 @@
 // Runs on the computer the bot lives on, each time the button is pressed: writes what is missing,
 // and leaves exactly one board server of the current version running. Safe to run again and again.
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { constants, createPublicKey, publicEncrypt, randomBytes } from 'node:crypto'
 import { closeSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync, chmodSync } from 'node:fs'
 import { request } from 'node:http'
@@ -37,6 +37,26 @@ function alive(dir: string, state: ServerState): Promise<boolean> {
     asked.on('error', () => resolve(false))
     asked.end()
   })
+}
+
+/** Whether `pid` is a board server of this bundle: its command line runs this script with `serve`.
+ *  Asked of the system (`ps`), so a number another program has taken since does not count. A system
+ *  without `ps` (Windows) says no, and only a server that answers its ping is then ended. */
+function isOurServer(pid: number, script: string): boolean {
+  try {
+    const line = execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8', timeout: 3000 })
+    return line.includes(script) && /\sserve\s/.test(line)
+  } catch {
+    return false
+  }
+}
+
+const endProcess = (pid: number) => {
+  try {
+    process.kill(pid)
+  } catch {
+    // Already gone.
+  }
 }
 
 async function locked<T>(dir: string, body: () => Promise<T>): Promise<T> {
@@ -92,6 +112,8 @@ export interface EnsureContext {
   script: string
   env: NodeJS.ProcessEnv
   execPath: string
+  /** How long a started server may take to answer; a test shortens it. */
+  startTimeoutMs?: number
 }
 
 export async function ensure(req: EnsureRequest, ctx: EnsureContext): Promise<EnsureReply> {
@@ -103,14 +125,21 @@ export async function ensure(req: EnsureRequest, ctx: EnsureContext): Promise<En
   chmodSync(dir, 0o700)
   return locked(dir, async () => {
     const state = readJson<ServerState>(file.state)
+    // A new key is written before asking the server: it reads the key file on every request, so a
+    // server that was running when the key was deleted answers to the new key and is kept.
+    if (req.action === 'serve') {
+      if (!readKey(dir)) writeFileSync(file.key, randomBytes(32).toString('base64url') + '\n', { mode: 0o600 })
+      chmodSync(file.key, 0o600)
+    }
     const running = state !== null && (await alive(dir, state))
+    // A server of this bundle that does not answer (no key file, a program in the way) is still
+    // ours to end: it holds the port and, with a key, answers the whole network.
+    const leftover = state !== null && !running && isOurServer(state.pid, ctx.script)
     if (req.action === 'stop') {
-      if (running) process.kill(state.pid)
+      if (running || leftover) endProcess(state.pid)
       rmSync(file.state, { force: true })
       return { ok: true }
     }
-    if (!readKey(dir)) writeFileSync(file.key, randomBytes(32).toString('base64url') + '\n', { mode: 0o600 })
-    chmodSync(file.key, 0o600)
     const before = readJson<ServerConfig>(file.config)
     const env = { ...serverEnv(ctx.env), ELECTRON_RUN_AS_NODE: '1' }
     // Asked for real, from the environment the server will have: a board that cannot read is not opened.
@@ -125,15 +154,18 @@ export async function ensure(req: EnsureRequest, ctx: EnsureContext): Promise<En
       // The port that worked last time keeps old bookmarks working.
       port: state?.port ?? req.port,
       label: req.label,
-      hosts: [...new Set([...req.hosts, ...(before?.hosts ?? [])])].slice(0, 10),
+      // Replaced at each start: a name the owner no longer uses must not stay allowed.
+      hosts: [...new Set(req.hosts)].slice(0, 10),
       allowPublic: req.allowPublic,
+      liveSeconds: req.liveSeconds,
+      activityText: req.activityText,
     } satisfies ServerConfig)
 
     let current = state
     let started = false
     if (!running || state.version !== req.version) {
-      if (running) {
-        process.kill(state.pid)
+      if (running || leftover) {
+        endProcess(state.pid)
         await sleep(300)
       }
       const instance = newId()
@@ -146,7 +178,7 @@ export async function ensure(req: EnsureRequest, ctx: EnsureContext): Promise<En
       })
       child.unref()
       closeSync(log)
-      const until = Date.now() + START_TIMEOUT
+      const until = Date.now() + (ctx.startTimeoutMs ?? START_TIMEOUT)
       current = null
       while (Date.now() < until && child.exitCode === null) {
         const next = readJson<ServerState>(file.state)
@@ -157,6 +189,9 @@ export async function ensure(req: EnsureRequest, ctx: EnsureContext): Promise<En
         await sleep(150)
       }
       if (!current) {
+        // Not confirmed, so not kept: a server we cannot reach would still listen for the network.
+        if (child.pid) endProcess(child.pid)
+        if (readJson<ServerState>(file.state)?.instance === instance) rmSync(file.state, { force: true })
         const tail = readFileSync(file.log, 'utf8').trim().split('\n').slice(-3).join(' | ').slice(-600)
         return { ok: false, error: `The board server did not start. ${tail || 'It wrote nothing to ' + file.log}` }
       }

@@ -7,7 +7,11 @@
 // - the laptop's `orca bot list` mirrors Studio's bots with `server.on`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { BOT_ID } from './fixtures'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { BOT_ID, item } from './fixtures'
+import { start as activateWorker } from './activate'
 
 const HOME_ID = 'folder:00000000-0000-4000-8000-000000000001'
 const SERVER_HOME = '/Users/server-user/.orca/bots/nova'
@@ -15,6 +19,10 @@ const SERVER_HOME = '/Users/server-user/.orca/bots/nova'
 const cli = {
   environments: [{ id: 'env-studio', name: 'Studio' }] as { id: string; name: string }[] | Error,
   missing: false,
+  temp: '',
+  localTwin: false,
+  offline: false,
+  localWaiting: false,
   /** Whether the laptop's own `bot list` mirrors Studio's bots, and whether Studio has any yet. */
   mirror: true,
   created: true,
@@ -52,8 +60,7 @@ function answer(args: string[]): unknown {
     throw Error(
       `Cannot find the orca command line tool (looked in ${Array.from({ length: 12 }, (_, i) => `/Users/laptop-user/folder-${i}/bin`).join(', ')}).`,
     )
-  const at = args.indexOf('--environment')
-  const env = at >= 0 ? args[at + 1] : null
+  const env = args.find((a) => a.startsWith('--environment='))?.slice('--environment='.length) ?? null
   const cmd = args
     .filter((a) => !a.startsWith('-'))
     .slice(0, 3)
@@ -65,14 +72,25 @@ function answer(args: string[]): unknown {
   if (cmd.startsWith('bot list')) {
     if (env && env !== 'Studio' && !(cli.environments as { id: string }[]).some((e) => e.id === env))
       throw Error(`Unknown Orca server in --environment ${env}.`)
+    if (env && cli.offline) throw Error('Studio offline')
     if (env) return { bots: cli.created ? [{ id: BOT_ID, name: 'Nova' }] : [] }
     const mirrored = cli.mirror && cli.created
     return {
-      bots: mirrored ? [{ id: BOT_ID, name: 'Nova', server: { name: 'Studio', on: 'Studio' } }] : [],
+      bots: [
+        ...(cli.localTwin ? [{ id: 'local-nova', name: 'Nova' }] : []),
+        ...(mirrored ? [{ id: BOT_ID, name: 'Nova', server: { name: 'Studio', on: 'Studio' } }] : []),
+      ],
       unreachable: [],
     }
   }
-  if (cmd.startsWith('worktree ps')) return env ? serverPs : laptopPs
+  if (cmd.startsWith('worktree ps')) {
+    if (env && cli.offline) throw Error('Studio offline')
+    if (!env && cli.localTwin)
+      return { worktrees: [...laptopPs.worktrees, { ...serverPs.worktrees[0], worktreeId: 'folder:local', path: cli.temp }] }
+    return env ? serverPs : laptopPs
+  }
+  if (cmd.startsWith('bot item list') && !env && cli.localWaiting)
+    return { items: [{ ...item(37, 'needs_you'), title: 'Local only' }], nextCursor: null }
   if (cmd.startsWith('bot item list')) return { items: [], nextCursor: null }
   if (cmd.startsWith('terminal create')) return { terminal: { handle: 'term-1', hostPlatform: 'linux' } }
   if (cmd.startsWith('terminal read'))
@@ -93,12 +111,12 @@ vi.mock('../src/worker/cli', () => ({
   },
 }))
 
-function laptop(options: { editorOpen?: Error } = {}) {
+function laptop(options: { editorOpen?: Error; workspaceId?: string | null; defaultBot?: string } = {}) {
   const commands = new Map<string, () => Promise<unknown>>()
   const host: [string, Record<string, unknown>][] = []
   const logs: string[] = []
   const api = {
-    settings: { get: async () => ({}), onDidChange: () => undefined },
+    settings: { get: async () => options.defaultBot ? { defaultBot: options.defaultBot, openIn: 'tab' } : {}, onDidChange: () => undefined },
     log: (line: string) => logs.push(line),
     panels: { handle: () => undefined, post: () => undefined },
     commands: { register: (name: string, fn: () => Promise<unknown>) => commands.set(name, fn) },
@@ -118,7 +136,7 @@ function laptop(options: { editorOpen?: Error } = {}) {
         )
           throw Error('notifications.show: too big')
         if (name === 'workspace.readContext')
-          return { workspaceId: HOME_ID, displayName: 'Nova', branch: '', terminals: [] }
+          return { workspaceId: options.workspaceId === undefined ? HOME_ID : options.workspaceId, displayName: 'Nova', branch: '', terminals: [] }
         // The laptop's own catalog: Studio's workspaces are not in it.
         if (name === 'workspace.list')
           return {
@@ -147,6 +165,8 @@ describe('on a laptop paired with an Orca server', () => {
     process.env.HOME = '/Users/laptop-user'
     cli.environments = [{ id: 'env-studio', name: 'Studio' }]
     cli.missing = false
+    cli.localTwin = cli.offline = cli.localWaiting = false
+    cli.temp = mkdtempSync(join(tmpdir(), 'kfb-focus-'))
     cli.mirror = true
     cli.created = true
     cli.calls.length = 0
@@ -154,10 +174,11 @@ describe('on a laptop paired with an Orca server', () => {
   })
   afterEach(() => {
     stop?.()
+    rmSync(cli.temp, { recursive: true, force: true })
     process.env.HOME = home
   })
   const start = async (m: ReturnType<typeof laptop>) => {
-    stop = await (await import('../src/worker/index')).default(m.api, async () => undefined)
+    stop = await activateWorker(m.api)
     return (command = 'kanban-for-bot.tab') => m.commands.get(command)!()
   }
 
@@ -173,10 +194,12 @@ describe('on a laptop paired with an Orca server', () => {
     // Read on Studio, never on the laptop's own catalog. The board file is made there, through a
     // terminal in the bot's home that is closed again, before the window is asked to open it.
     const create = cli.calls.find((a) => a[0] === 'terminal' && a[1] === 'create')!
-    expect(create).toContain('env-studio')
-    expect(create[create.indexOf('--worktree') + 1]).toBe(HOME_ID)
+    expect(create).toContain('--environment=env-studio')
+    expect(create).toContain(`--worktree=${HOME_ID}`)
     expect(cli.calls.some((a) => a[0] === 'terminal' && a[1] === 'close')).toBe(true)
-    expect(cli.calls.filter((a) => a[0] === 'worktree').every((a) => a.includes('--environment'))).toBe(true)
+    expect(
+      cli.calls.filter((a) => a[0] === 'worktree').every((a) => a.some((x) => x.startsWith('--environment='))),
+    ).toBe(true)
     expect(m.logs).toContain(`open: home ${SERVER_HOME} is workspace ${HOME_ID}`)
     expect(m.logs).toContain('open: editor.open ok')
   })
@@ -185,8 +208,8 @@ describe('on a laptop paired with an Orca server', () => {
     cli.environments = []
     const m = laptop()
     expect(await (await start(m))()).toBe("Opened Nova's board.")
-    expect(cli.calls.some((a) => a[0] === 'worktree' && a.join(' ').includes('--environment Studio'))).toBe(true)
-    expect(m.logs).toContain('discovery: Nova lives on Studio; reached with --environment Studio')
+    expect(cli.calls.some((a) => a[0] === 'worktree' && a.includes('--environment=Studio'))).toBe(true)
+    expect(m.logs).toContain('discovery: Nova lives on Studio; reached through its server')
   })
 
   it('finds a bot created a moment ago, without waiting for what it read before to expire', async () => {
@@ -205,7 +228,55 @@ describe('on a laptop paired with an Orca server', () => {
     expect(await run()).toBe("Opened Nova's board.")
     cli.environments = [{ id: 'env-studio-again', name: 'Studio' }]
     expect(await run()).toBe("Opened Nova's board.")
-    expect(cli.calls.filter((a) => a[0] === 'terminal' && a[1] === 'create').at(-1)).toContain('env-studio-again')
+    expect(cli.calls.filter((a) => a[0] === 'terminal' && a[1] === 'create').at(-1)).toContain(
+      '--environment=env-studio-again',
+    )
+  })
+
+  it.each(['web', 'needs-you', 'tab', 'browser'])('refuses a local namesake when the focused server vanishes, then recovers (%s)', async (cmd) => {
+    cli.mirror = false
+    cli.localTwin = true
+    const m = laptop({ defaultBot: 'Nova' })
+    const run = await start(m)
+    expect(await run()).toBe("Opened Nova's board.")
+    cli.offline = true
+    m.host.length = 0
+    const result = await run('kanban-for-bot.' + cmd)
+    expect(result).toContain('focused workspace')
+    expect(result).toContain('Retry')
+    expect(m.host.some(([n]) => n === 'editor.open' || n === 'workspace.open')).toBe(false)
+    expect(m.host.some(([n, p]) => n === 'notifications.show' && String(p.body).includes('Retry'))).toBe(true)
+    cli.offline = false
+    expect(await run()).toBe("Opened Nova's board.")
+    expect(m.host.filter(([n]) => n === 'editor.open').at(-1)?.[1].workspaceId).toBe(HOME_ID)
+  })
+
+  it('does not jump to the only remaining local question from a disconnected server folder', async () => {
+    cli.localTwin = cli.localWaiting = true
+    cli.mirror = false
+    cli.environments = []
+    const m = laptop({ defaultBot: 'Nova' })
+    const run = await start(m)
+    expect(await run('kanban-for-bot.needs-you')).toContain('focused workspace')
+    expect(m.host.some(([n]) => n === 'editor.open')).toBe(false)
+  })
+
+  it('keeps a local namesake for an explicit local home', async () => {
+    cli.localTwin = true
+    const m = laptop({ defaultBot: 'Nova', workspaceId: 'folder:local' })
+    expect(await (await start(m))()).toBe("Opened Nova's board.")
+    expect(m.host.find(([n]) => n === 'editor.open')?.[1].workspaceId).toBe('folder:local')
+  })
+
+  it('uses the default for an ordinary workspace but asks when two computers match and none has focus', async () => {
+    const m = laptop({ defaultBot: 'Nova', workspaceId: laptopPs.worktrees[0]!.worktreeId })
+    expect(await (await start(m))()).toBe("Opened Nova's board.")
+    expect(m.host.find(([n]) => n === 'editor.open')?.[1].workspaceId).toBe(HOME_ID)
+    stop?.()
+    cli.localTwin = true
+    const both = laptop({ defaultBot: 'Nova', workspaceId: null })
+    expect(await (await start(both))()).toContain('More than one computer')
+    expect(both.host.some(([n]) => n === 'editor.open')).toBe(false)
   })
 
   it('ends a quoted cause with one period', async () => {

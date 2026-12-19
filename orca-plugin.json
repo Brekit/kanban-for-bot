@@ -3,8 +3,8 @@
   "manifestVersion": 2,
   "id": "kanban-for-bot",
   "name": "Kanban for Bot",
-  "version": "0.3.1",
-  "description": "A kanban of one Orca bot's Items as a web page served by the computer the bot lives on, opened from a status bar button: Orca's statuses, workers as sub-issues, why a task is blocked, and the bot's questions one click away. Read-only. A fork of Bot Kanban Board.",
+  "version": "0.4.0",
+  "description": "See what agents are doing across Orca bots, review questions and open each bot’s task board. Use an Orca tab, a read-only browser link or optional Kanban Float on Mac. Answers are off by default. Each confirmed answer sends a message and leaves task status unchanged. A fork of Bot Kanban Board.",
   "author": {
     "name": "Brekit",
     "url": "https://github.com/Brekit"
@@ -69,11 +69,19 @@
     "commands": [
       {
         "id": "kanban-for-bot.web",
-        "title": "Open Kanban for Bot in the browser"
+        "title": "Open the Kanban for Bot board"
       },
       {
         "id": "kanban-for-bot.open",
         "title": "Open Kanban for Bot"
+      },
+      {
+        "id": "kanban-for-bot.browser",
+        "title": "Open the Kanban for Bot board in the system browser"
+      },
+      {
+        "id": "kanban-for-bot.float",
+        "title": "Open Kanban for Bot in the floating window"
       },
       {
         "id": "kanban-for-bot.tab",
@@ -100,7 +108,7 @@
         "id": "web",
         "text": "Kanban",
         "icon": "layers",
-        "tooltip": "Open the bot’s Kanban board in your browser",
+        "tooltip": "Open the Kanban page in Orca",
         "command": "kanban-for-bot.web"
       }
     ],
@@ -116,6 +124,19 @@
         "default": false,
         "title": "Demo data",
         "description": "Show a made-up board with every status, blockers and questions instead of reading your bots. Or open examples/Demo.botboard from the plugin's repository."
+      },
+      {
+        "key": "openIn",
+        "type": "string",
+        "enum": [
+          "orca",
+          "tab",
+          "browser",
+          "float"
+        ],
+        "default": "orca",
+        "title": "Open the web board in",
+        "description": "orca opens a local Orca browser tab when possible. For a paired workspace or no foreground workspace it tries the plugin tab. A browser fallback opens a read-only link. tab uses only the plugin tab. browser always opens the read-only link. float tries Kanban Float on macOS and follows the orca route on failure. The status button explains fallback reasons."
       },
       {
         "key": "defaultBot",
@@ -140,6 +161,61 @@
         "maximum": 65500,
         "title": "Web board port",
         "description": "Preferred port of the board server on the bot's computer; a taken port moves to the next free one."
+      },
+      {
+        "key": "webLiveSeconds",
+        "type": "integer",
+        "default": 5,
+        "minimum": 2,
+        "maximum": 60,
+        "title": "Kanban page refresh (seconds)",
+        "description": "How often the Kanban page asks for news while you are looking at it. It asks every 15 seconds after two minutes without a touch, and not at all while the page is hidden."
+      },
+      {
+        "key": "localPort",
+        "type": "integer",
+        "default": 47616,
+        "minimum": 1024,
+        "maximum": 65535,
+        "title": "Kanban page port on this computer",
+        "description": "Where the plugin listens on 127.0.0.1 (this computer only) to serve the Kanban page to Orca's browser tab and the floating window. The next free port is used when it is taken. A change applies after Orca or the plugin is reloaded."
+      },
+      {
+        "key": "floatAppPath",
+        "type": "string",
+        "default": "",
+        "title": "Kanban Float app path",
+        "description": "macOS only. The full path to Kanban Float.app if it is not in /Applications or ~/Applications. The plugin never downloads or installs it."
+      },
+      {
+        "key": "answers",
+        "type": "boolean",
+        "default": false,
+        "title": "Answer bots from the Kanban page",
+        "description": "Off by default. When on, a page opened by the Kanban button can answer a bot's question for you: the plugin sends the answer to the bot as a message from you, without changing the task status. The page asks you to confirm each answer. Switching this off ends the right to answer on every page."
+      },
+      {
+        "key": "answersText",
+        "type": "boolean",
+        "default": false,
+        "title": "Also answer in my own words from the page",
+        "description": "Off by default. Works only together with \"Answer bots from the Kanban page\". Lets the page send text you type, not only a choice the bot offered."
+      },
+      {
+        "key": "answersHours",
+        "type": "integer",
+        "default": 12,
+        "minimum": 1,
+        "maximum": 72,
+        "title": "How long a page may answer (hours)",
+        "description": "A page opened by the Kanban button can answer for this long, then it only reads. Block answers revokes answering on all active pages without changing the setting. To answer again, open a fresh session from Orca."
+      },
+      {
+        "key": "webActivityText",
+        "type": "boolean",
+        "default": true,
+        "title": "Agents' activity text on the web board",
+        "description": "Show what each agent is doing (the tool and its input) and its last words on the Agents page. Always left out when public addresses are on; turn this off to leave it out on private addresses too."
       },
       {
         "key": "webPublic",

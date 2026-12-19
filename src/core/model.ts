@@ -25,6 +25,10 @@ export interface Decision {
   multi?: boolean
 }
 export interface Question {
+  /** The id of the event that asked it: what an answer must name. Null when Orca does not say. */
+  eventId: string | null
+  /** Images attached to the question; the board never loads them. */
+  images?: number
   text: string
   gist?: string
   decisions: Decision[]
@@ -90,6 +94,9 @@ export interface Link {
 export interface Task {
   number: number
   uid: string
+  /** Orca's revision of the item and the id of its latest event: what an answer must name. */
+  version: number
+  lastEventId: string | null
   title: string
   description: string | null
   doneMeans: string | null

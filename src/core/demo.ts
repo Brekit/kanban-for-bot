@@ -1,4 +1,4 @@
-// Synthetic board for demo mode, tests and screenshots. The bot is called Fast Developer; every
+// Synthetic board for demo mode, tests and screenshots. The bot is called Nova, the same bot the Agents demo shows; every
 // task, chat and worker is made up: it builds a made-up notes app called Pebble. It covers every status, a question with quick
 // replies, a wait, a snooze, failed and blocked workers, dependencies, a decision gate and an
 // item made by another bot.
@@ -37,7 +37,7 @@ function worker(ref: string, title: string, state: Worker['state'], at: number, 
 const ws = (name: string, agents: WorkspaceNode['agents'] = [], children: WorkspaceNode[] = []): WorkspaceNode => ({
   id: 'ws-' + name,
   name,
-  branch: 'fast-developer/' + name,
+  branch: 'nova/' + name,
   agents,
   children,
 })
@@ -53,6 +53,8 @@ function task(
   return {
     number,
     uid: 'demo-' + number,
+    version: 1,
+    lastEventId: 'demo-e' + number,
     title,
     description: null,
     doneMeans: null,
@@ -72,13 +74,14 @@ function task(
   }
 }
 
-export const DEMO_BOT = { id: 'demo-fast-developer', name: 'Fast Developer' }
+export const DEMO_BOT = { id: 'demo-nova', name: 'Nova' }
 
 export function demoSnapshot(now = Date.now()): Snapshot {
   const tasks: Task[] = [
     task(101, 'Pick the onboarding layout for Pebble', 'needs_you', chats.web, now - 3 * H, {
       description: 'Both onboarding layouts are on the preview site. They differ in how the first note gets created.',
       question: {
+        eventId: 'demo-e101',
         text: 'Which onboarding layout should we keep, and should it ship this week?',
         gist: 'Which onboarding layout should we keep?',
         decisions: [
@@ -99,6 +102,7 @@ export function demoSnapshot(now = Date.now()): Snapshot {
     }),
     task(102, 'Confirm the beta tester list for 2.4', 'needs_you', chats.home, now - 26 * H, {
       question: {
+        eventId: 'demo-e102',
         text: 'The 2.4 beta goes to the 40 testers from 2.3. Should anyone be added or removed?',
         decisions: [],
       },

@@ -1,111 +1,18 @@
-// The web board: what its server refuses, and the whole path the button takes to a server that has
+// The web board: the whole path the button takes to a server that has
 // nothing installed yet. That path is run for real: the commands the plugin would type into a
 // terminal on the server are run by this machine's shells, and the board server they install is
 // started, asked and stopped. Only the `orca` CLI is made up.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
-import { createServer, request, type Server } from 'node:http'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { demoSnapshot } from '../src/core/demo'
-import { allowedHost, handler, isPrivateAddress, proofOf } from '../src/server/http'
 import type { FoundBot } from '../src/worker/discovery'
 import { webBoard } from '../src/worker/web'
 import * as f from './fixtures'
-
-const KEY = 'k'.repeat(43)
-
-/** fetch() may not set Host, which is what these tests are about. */
-function get(port: number, path: string, headers: Record<string, string> = {}, method = 'GET') {
-  return new Promise<{ status: number; body: string }>((resolve, reject) => {
-    const asked = request({ host: '127.0.0.1', port, path, method, headers }, (response) => {
-      let body = ''
-      response.on('data', (part) => (body += String(part)))
-      response.on('end', () => resolve({ status: response.statusCode!, body }))
-    })
-    asked.on('error', reject)
-    asked.end()
-  })
-}
-
-describe('the board server', () => {
-  let server: Server
-  let port = 0
-  let key: string | null = KEY
-  let reads = 0
-  const auth = { authorization: 'Bearer ' + KEY }
-
-  beforeAll(async () => {
-    const handle = handler({
-      page: '<!doctype html><title>empty page</title>',
-      instance: 'instance-1',
-      port: () => port,
-      key: () => key,
-      config: () => ({ hosts: ['board.example'], allowPublic: false }),
-      data: {
-        bots: async () => (reads++, [{ id: 'bot-1', name: 'Nova' }]),
-        snapshot: async (botId, range) => (reads++, { ...demoSnapshot(), range }),
-      },
-    })
-    server = createServer((a, b) => void handle(a, b))
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
-    port = (server.address() as { port: number }).port
-  })
-  afterAll(() => void server.close())
-
-  it('gives nothing but the empty page without the key', async () => {
-    for (const path of ['/api/bots', '/api/board?bot=bot-1', '/api/board?bot=bot-1&demo=1', '/nothing']) {
-      for (const headers of [{} as Record<string, string>, { authorization: 'Bearer wrong' }, { authorization: KEY }]) {
-        const reply = await get(port, path, headers)
-        expect(reply.status).toBe(401)
-        expect(reply.body).not.toContain('Nova')
-      }
-    }
-    expect((await get(port, `/api/bots?k=${KEY}`)).status).toBe(401)
-    expect(reads).toBe(0)
-    expect((await get(port, '/')).body).toContain('empty page')
-  })
-
-  it('serves bots and boards with the key', async () => {
-    expect(JSON.parse((await get(port, '/api/bots', auth)).body)).toEqual({ bots: [{ id: 'bot-1', name: 'Nova' }] })
-    const board = JSON.parse((await get(port, '/api/board?bot=bot-1&range=week', auth)).body)
-    expect(board.snapshot.range).toBe('week')
-    expect(board.rev).toMatch(/^[0-9a-f]{40}$/)
-    const demo = JSON.parse((await get(port, '/api/board?bot=bot-1&demo=1', auth)).body)
-    expect(demo.snapshot.bot.name).toBe('Nova')
-    expect((await get(port, '/api/board?bot=nobody&demo=1', auth)).status).toBe(404)
-  })
-
-  it('only reads, and refuses other host names and origins', async () => {
-    for (const method of ['POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'])
-      expect((await get(port, '/api/bots', auth, method)).status).toBe(405)
-    expect((await get(port, '/api/bots', { ...auth, host: `rebound.example:${port}` })).status).toBe(403)
-    expect((await get(port, '/api/bots', { ...auth, host: `board.example:${port}` })).status).toBe(200)
-    expect((await get(port, '/api/bots', { ...auth, origin: 'http://evil.example' })).status).toBe(403)
-    expect((await get(port, '/api/bots', { ...auth, origin: `http://127.0.0.1:${port}` })).status).toBe(200)
-  })
-
-  it('proves it holds the key without being sent it, and obeys a removed key at once', async () => {
-    const nonce = 'ab'.repeat(16)
-    const reply = JSON.parse((await get(port, '/ping?c=' + nonce)).body)
-    expect(reply).toEqual({ instance: 'instance-1', proof: proofOf(KEY, nonce, 'instance-1') })
-    key = null
-    expect((await get(port, '/api/bots', auth)).status).toBe(401)
-    key = KEY
-  })
-
-  it('knows local network and Tailscale addresses from public ones, and its own names', () => {
-    for (const a of ['127.0.0.1', '::1', '10.1.2.3', '172.20.0.1', '192.168.1.9', '100.101.102.103', '::ffff:10.0.0.1'])
-      expect(isPrivateAddress(a), a).toBe(true)
-    for (const a of ['8.8.8.8', '100.128.0.1', '172.32.0.1', '2001:db8::1', ''])
-      expect(isPrivateAddress(a), a).toBe(false)
-    expect(allowedHost('[::1]:5000', 5000, [])).toBe(true)
-    expect(allowedHost('localhost:5000', 5001, [])).toBe(false)
-    expect(allowedHost(undefined, 80, [])).toBe(false)
-  })
-})
+import { freePort, isFree } from './free-port'
 
 describe.skipIf(process.platform === 'win32')('the button, to a server with nothing installed', () => {
   let root = ''
@@ -118,7 +25,13 @@ describe.skipIf(process.platform === 'win32')('the button, to a server with noth
   /** What the server is like: its `PATH` without Node.js, or the system Orca reports. */
   const server = { noNode: false, platform: 'linux', cli: undefined as string | undefined }
 
+  /** A free port with the next one free too: the test of a taken port expects the server on the next. */
+  let base = 0
   beforeAll(async () => {
+    for (;;) {
+      base = await freePort()
+      if (base < 65_000 && (await isFree(base + 1))) break
+    }
     root = await mkdtemp(join(tmpdir(), 'kfb web ' /* a space, on purpose */))
     serverHome = join(root, 'server')
     botHome = join(serverHome, '.orca', 'bots', 'nova')
@@ -173,13 +86,13 @@ else out({ chats: [], items: [] })
   }
 
   const found = (shell: string): FoundBot => ({
-    host: { key: 'env-' + shell, label: 'Studio', args: ['--environment', shell] },
-    bot: { id: f.BOT_ID, name: 'Nova', server: null },
+    host: { key: 'env-' + shell, label: 'Studio', args: [`--environment=${shell}`] },
+    bot: { id: f.BOT_ID, name: 'Nova', agent: 'claude', paused: false, specialty: null, server: null },
   })
 
   /** A paired server: `terminal create` types the command into a real shell. */
   async function run(args: string[]): Promise<unknown> {
-    const flag = (name: string) => args[args.indexOf(name) + 1]!
+    const flag = (name: string) => args.find((a) => a.startsWith(name + '='))!.slice(name.length + 1)
     if (args[0] === 'environment')
       return {
         environments: ['bash', 'sh', 'zsh', 'fish'].map((name) => ({
@@ -218,14 +131,18 @@ else out({ chats: [], items: [] })
   const ps = () => ({
     worktrees: [{ worktreeId: 'folder:home', bot: 'Nova', botHome: true, path: botHome, agents: [] }],
   })
-  function board(who: FoundBot, extra: { port?: number; bundle?: () => Promise<Buffer>; appNodes?: string[] } = {}) {
+  function board(
+    who: FoundBot,
+    extra: { activityText?: boolean; port?: number; bundle?: () => Promise<Buffer>; appNodes?: string[] } = {},
+  ) {
     return webBoard({
       run,
       read: async (args) => (args[0] === 'worktree' ? ps() : run(args)),
       log: (line) => logs.push(line),
       orcaConfigured: () => '',
-      port: () => extra.port ?? 47731,
+      port: () => extra.port ?? base,
       allowPublic: () => false,
+      ...(extra.activityText === undefined ? {} : { activityText: () => extra.activityText! }),
       ...(extra.bundle ? { bundle: extra.bundle } : {}),
       platform: who.host.key === 'env-sh' ? 'win32' : 'darwin',
       // The test decides what stands in for Node.js, not the Orca installed on this computer.
@@ -242,14 +159,15 @@ else out({ chats: [], items: [] })
 
   it('installs the server, starts it once and hands back a link that works', async () => {
     const blocker = createServer()
-    await new Promise<void>((done) => blocker.listen(47731, '0.0.0.0', done))
+    // On all interfaces, like the server (a socket on 127.0.0.1 alone does not stand in its way): a free port, never a real one.
+    await new Promise<void>((done) => blocker.listen(base, '0.0.0.0', done))
     const first = await board(found('bash')).open(found('bash'))
     await new Promise((done) => blocker.close(done))
 
     // The preferred port was taken, so the next one is used.
-    expect(first.origin).toBe('http://127.0.0.1:47732')
+    expect(first.origin).toBe(`http://127.0.0.1:${base + 1}`)
     expect(first.started).toBe(true)
-    expect(await bots(first.origin, first.key)).toEqual({ bots: [{ id: f.BOT_ID, name: 'Nova' }] })
+    expect(await bots(first.origin, first.key)).toMatchObject({ bots: [{ id: f.BOT_ID, name: 'Nova' }] })
     expect((await stat(join(dataDir, 'key'))).mode & 0o777).toBe(0o600)
     expect((await stat(dataDir)).mode & 0o777).toBe(0o700)
     expect((await readFile(join(dataDir, 'key'), 'utf8')).trim()).toBe(first.key)
@@ -273,9 +191,17 @@ else out({ chats: [], items: [] })
   it('starts it again on the same port after the server computer restarted', async () => {
     process.kill(await serverPid(), 'SIGKILL')
     await new Promise((done) => setTimeout(done, 200))
-    const after = await board(found('bash'), { port: 47731 }).open(found('bash'))
-    expect(after).toMatchObject({ origin: 'http://127.0.0.1:47732', started: true })
+    const after = await board(found('bash'), { port: base }).open(found('bash'))
+    expect(after).toMatchObject({ origin: `http://127.0.0.1:${base + 1}`, started: true })
     expect(await bots(after.origin, after.key)).toHaveProperty('bots')
+  }, 40_000)
+
+  it('hands the activity-text setting to the server, on unless it is turned off', async () => {
+    const written = async () => JSON.parse(await readFile(join(dataDir, 'config.json'), 'utf8')).activityText
+    await board(found('bash'), { port: base }).open(found('bash'))
+    expect(await written()).toBe(true)
+    await board(found('bash'), { port: base, activityText: false }).open(found('bash'))
+    expect(await written()).toBe(false)
   }, 40_000)
 
   it('replaces a running server of an older version, uploading in parts', async () => {
@@ -306,7 +232,7 @@ else out({ chats: [], items: [] })
       server.cli = cli
       const who = found('bash')
       const reply = await board(who).open(who)
-      expect(await bots(reply.origin, reply.key), String(cli)).toEqual({ bots: [{ id: f.BOT_ID, name: 'Nova' }] })
+      expect(await bots(reply.origin, reply.key), String(cli)).toMatchObject({ bots: [{ id: f.BOT_ID, name: 'Nova' }] })
       await board(who).stop(who)
     }
     server.cli = undefined

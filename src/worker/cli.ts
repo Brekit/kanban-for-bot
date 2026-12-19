@@ -108,7 +108,8 @@ export function runner(
     try {
       return await invoke(path, args, { timeout: timeoutMs })
     } catch (error) {
-      log(`cli: orca ${args.join(' ')} failed: ${error instanceof Error ? error.message : String(error)}`)
+      // The command's label (its first words) and Orca's own message; never the arguments.
+      log(`cli: ${command} failed: ${error instanceof Error ? error.message : String(error)}`)
       throw error
     }
   }
@@ -122,9 +123,12 @@ async function invoke(path: string, args: string[], options: { timeout: number; 
   } catch (error) {
     const out = error && typeof error === 'object' && 'stdout' in error ? String(error.stdout) : ''
     const envelope = parse(out)
+    // Node's own message repeats the whole command line, so it is never used.
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : null
+    const killed = !!error && typeof error === 'object' && 'killed' in error && error.killed === true
     const message =
       envelopeError(envelope)?.message ??
-      (error instanceof Error ? error.message.split('\n').slice(-2).join(' ').trim() : 'Command failed')
+      (killed ? 'Timed out' : code === 'ENOENT' || code === 'EACCES' ? 'Could not start' : 'Command failed')
     throw new CliError(message, command, envelopeError(envelope)?.code ?? null)
   }
   const json = parse(stdout)

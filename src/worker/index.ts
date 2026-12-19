@@ -5,14 +5,28 @@ import { createHash } from 'node:crypto'
 import type { OrcaWorkerApi } from 'orca/worker'
 import type { ClosedRange, Snapshot } from '../core/model'
 import { itemLink } from '../core/board'
-import { demoSnapshot } from '../core/demo'
-import { DEFAULT_PORT } from '../core/web'
+import { demoBoard, demoOverview } from '../core/demo-overview'
+import { DEMO_BOT } from '../core/demo'
+import { DEFAULT_PORT, liveSeconds } from '../core/web'
 import { chunkChars, replyBytes, type BoardReply, type BoardTarget } from '../protocol'
+import { openWhere } from './browser-tab'
 import { runner } from './cli'
+import type { OverviewReply, WindowBoard } from '../protocol'
+import { finishOverview, overviewReader } from './read-overview'
+import { liveContent } from './overview-live'
+import { cleanFloat } from './float'
+import { floatCommands } from './float-command'
+import { overviewFor } from './door-data'
+import { doorHost } from './door-start'
+import { tickets as makeTickets } from './tickets'
+import { tabRunner } from './tab'
+import { answerHours, wireAnswers } from './answers'
+import { refuse } from './answer'
 import { discovery as makeDiscovery, localLabel, type FoundBot } from './discovery'
 import { openBoard } from './open-board'
-import { memo, readBot } from './read-bot'
-import { clip, needsYouStatus } from './status'
+import { limited, memo, readBot } from './read-bot'
+import { reporting } from './reporting'
+import { mostWaiting, needsYouStatus } from './status'
 import { openItem, systemOpener, type Opener } from './jump'
 import { webBoard } from './web'
 import { webCommands } from './web-commands'
@@ -33,28 +47,62 @@ export const revOf = (s: Snapshot) =>
     .update(JSON.stringify({ ...s, fetchedAt: 0 }))
     .digest('hex')
 
-export default async function activate(orca: OrcaWorkerApi, opener: Opener = systemOpener) {
-  let settings = await orca.settings.get()
-  orca.settings.onDidChange(() => {
-    void orca.settings.get().then((s) => (settings = s))
-  })
+/** What a test brings so that it never touches the account's real home or a port the plugin really uses. */
+export interface ActivateEnv {
+  /** The home folder for the floating window's ticket files (the account's home when absent). */
+  home?: string
+  /** The port the door listens on, instead of the setting. */
+  doorPort?: number
+}
+
+export default async function activate(orca: OrcaWorkerApi, opener: Opener = systemOpener, env: ActivateEnv = {}) {
+  const tickets = makeTickets()
+  let settings = { ...(await orca.settings.get()) }
   const demo = () => settings.demo === true
-  /** Demo data: the setting, or a board file that asks for it. */
-  const isDemo = (target: { demo?: boolean }) => demo() || target.demo === true
   const log = (m: string) => orca.log(m)
   const run = runner(() => String(settings.orcaPath || ''), log)
-  const read = memo(run)
-  const discovery = makeDiscovery(run, log)
+  const tab = tabRunner(() => String(settings.orcaPath || ''), log)
+  // One limit of four `orca` at once for the whole process: the reads and the discovery share it.
+  const limit = limited(run)
+  const read = memo(run, limit)
+  const discovery = makeDiscovery(limit, log)
   log(`activate: Kanban for Bot on ${localLabel()} (${process.platform}), PATH ${process.env.PATH ?? '(unset)'}`)
+  const answers = wireAnswers({
+    orca,
+    settings: () => settings,
+    run,
+    read,
+    discovery,
+    orcaPath: () => String(settings.orcaPath || ''),
+    log,
+  })
   const status = needsYouStatus(orca, read, discovery, log)
   const watches = new Map<string, Watch>()
   const chunks = new Map<string, string[]>()
+  function changeDemo() {
+    tickets.setDemo(demo())
+    status.setDemo(demo())
+    if (!demo()) return
+    watches.clear()
+    chunks.clear()
+    orca.panels.post('board.changed', { botId: '', rev: '', demo: true })
+  }
+  if (demo()) changeDemo()
+  let updates = Promise.resolve()
+  orca.settings.onDidChange(() => {
+    const next = orca.settings.get()
+    updates = updates.then(async () => {
+      const before = demo()
+      settings = { ...(await next) }
+      if (before !== demo()) changeDemo()
+      if (settings.answers !== true) tickets.dropAnswers()
+    }).catch((e: unknown) => log(String(e)))
+  })
   const visible = () => [...watches.values()].filter((w) => [...w.panels.values()].some(Boolean))
 
   async function load(watch: Watch) {
-    const snapshot = isDemo(watch.target)
-      ? { ...demoSnapshot(), bot: { ...demoSnapshot().bot, id: watch.target.botId, name: watch.target.bot } }
-      : await readBot(read, await discovery.find(watch.target.botId, watch.target.bot), watch.range, log)
+    const snapshot = await readBot(read, await discovery.find(watch.target.botId, watch.target.bot), watch.range, log)
+    if (watches.get(watch.target.botId) !== watch) return
     snapshot.range = watch.range
     const rev = revOf(snapshot)
     watch.readAt = Date.now()
@@ -74,7 +122,29 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
     return watch.reading
   }
 
+  /** A reply over the size limit goes in parts that `board.chunk` hands out. */
+  function split(rev: string, json: string) {
+    const parts: string[] = []
+    for (let i = 0; i < json.length; ) {
+      let end = Math.min(i + chunkChars, json.length)
+      // Never split a surrogate pair: a lone half does not survive the bridge's encoding.
+      if (end < json.length && /[\uD800-\uDBFF]/.test(json[end - 1]!)) end--
+      parts.push(json.slice(i, end))
+      i = end
+    }
+    chunks.set(rev, parts)
+    if (chunks.size > 4) chunks.delete(chunks.keys().next().value!)
+    return { rev, chunks: parts.length }
+  }
+
+  orca.panels.handle('board.mode', async (_, { panel }) => ({ demo: tickets.panelDemo(panel.id) }))
   orca.panels.handle('board.get', async (input, { panel }) => {
+    const sample = () => {
+      const bot = input.demo && !demo() ? { id: input.botId, name: input.bot } : DEMO_BOT
+      const snapshot = { ...demoBoard(bot.id, bot.name), range: input.range }
+      return { demo: true, snapshot, rev: revOf(snapshot) }
+    }
+    if (tickets.panelDemo(panel.id, input.demo)) return sample()
     let watch = watches.get(input.botId)
     if (!watch) {
       watch = {
@@ -99,30 +169,59 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
       // A board seen moments ago opens at once; a newer read arrives as `board.changed`.
       void refresh(watch)
     }
+    if (tickets.panelDemo(panel.id)) return sample()
     if (!watch.snapshot) {
       watches.delete(input.botId)
       throw Error(watch.error ?? 'The board could not be read.')
     }
     const json = JSON.stringify(watch.snapshot)
     if (Buffer.byteLength(json) <= replyBytes) return { rev: watch.rev, snapshot: watch.snapshot } satisfies BoardReply
-    const parts: string[] = []
-    for (let i = 0; i < json.length; ) {
-      let end = Math.min(i + chunkChars, json.length)
-      // Never split a surrogate pair: a lone half does not survive the bridge's encoding.
-      if (end < json.length && /[\uD800-\uDBFF]/.test(json[end - 1]!)) end--
-      parts.push(json.slice(i, end))
-      i = end
-    }
-    chunks.set(watch.rev, parts)
-    if (chunks.size > 4) chunks.delete(chunks.keys().next().value!)
-    return { rev: watch.rev, chunks: parts.length }
+    return split(watch.rev, json)
   })
-  orca.panels.handle('board.chunk', async ({ rev, index }) => {
+  const overviews = overviewReader(read, log)
+  const current = liveContent(() => overviewFor({ discovery, overviews }))
+  orca.panels.handle('overview.get', async ({ since, demo }, { panel }) => {
+    let made = tickets.panelDemo(panel.id, demo)
+    tickets.startPanel(panel.id, !made && answers.settings().answers, answerHours(settings.answersHours))
+    const live = made ? null : await current()
+    let content = live ? await answers.mark(live.content) : demoOverview()
+    if (!made && tickets.panelDemo(panel.id)) {
+      made = true
+      content = demoOverview()
+    }
+    const mode = answers.mode(made)
+    const until = tickets.panelUntil(panel.id)
+    const overview = finishOverview(content, {
+      version: 'plugin',
+      answers: mode.mode === 'off' ? mode : until ? { ...mode, until } : { mode: 'off', why: 'read_only' },
+      since,
+      poll: liveSeconds(settings.webLiveSeconds),
+      ...(live && !made ? { dataAt: live.at } : {}),
+    })
+    const json = JSON.stringify(overview)
+    if (Buffer.byteLength(json) <= replyBytes) return { overview } satisfies OverviewReply
+    return split(overview.rev, json)
+  })
+  // The tab of the plugin answers through the same module; Orca's bridge stands in for the door's
+  // checks 1 to 8, since only Orca's own tab can call it.
+  orca.panels.handle('answer.send', async (input, { panel }) =>
+    tickets.panelDemo(panel.id) ? refuse('demo') : answers.send(input, {
+      entry: 'tab', session: 'tab', remote: '', agent: '',
+      allowed: () => !demo() && !!tickets.panelUntil(panel.id),
+    }),
+  )
+  orca.panels.handle('answer.block', async (_, { panel }) => {
+    if (tickets.panelUntil(panel.id)) tickets.dropAnswers()
+    return null
+  })
+  orca.panels.handle('board.chunk', async ({ rev, index }, { panel }) => {
+    if (tickets.panelDemo(panel.id)) throw Error('Demo data')
     const part = chunks.get(rev)?.[index]
     if (part === undefined) throw Error('Board changed while loading. Reload.')
     return { data: part }
   })
   orca.panels.handle('board.visibility', async (input, { panel }) => {
+    if (tickets.panelDemo(panel.id, input.demo)) return null
     const watch = watches.get(input.botId)
     if (!watch) return null
     if (input.visible) {
@@ -131,7 +230,8 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
     } else watch.panels.set(panel.id, false)
     return null
   })
-  orca.panels.handle('board.refresh', async (input) => {
+  orca.panels.handle('board.refresh', async (input, { panel }) => {
+    if (tickets.panelDemo(panel.id, input.demo)) return null
     const watch = watches.get(input.botId)
     if (watch) {
       watch.readAt = 0
@@ -140,9 +240,9 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
     void status.refresh().catch(log)
     return null
   })
-  orca.panels.handle('board.open', async (input) => {
+  orca.panels.handle('board.open', async (input, { panel }) => {
+    if (tickets.panelDemo(panel.id, input.demo)) return 'Demo: nothing is opened.'
     if (input.kind === 'item' && input.number !== undefined) {
-      if (isDemo(input)) return `Demo: would open orca://bot/${input.botId}?botItem=${input.number}`
       log(`open item: ${itemLink(input.botId, input.number)}`)
       try {
         return succeeded(await openItem(opener, input.botId, input.number))
@@ -152,7 +252,6 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
         )
       }
     }
-    if (isDemo(input)) return 'Demo data: no workspace to open.'
     try {
       return succeeded(await openTab(await discovery.find(input.botId, input.bot)))
     } catch (error) {
@@ -167,71 +266,86 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
     orcaConfigured: () => String(settings.orcaPath || ''),
     port: () => Number(settings.webPort) || DEFAULT_PORT,
     allowPublic: () => settings.webPublic === true,
+    liveSeconds: () => Number(settings.webLiveSeconds),
+    activityText: () => settings.webActivityText !== false,
   })
   const openTab = (found: FoundBot) => openBoard(orca, read, found, log, web.writeBoardFile)
-  /** A failure the owner must see: the plugin log, a red status bar item in Orca's window, and
-   *  an OS notification (which macOS may not show while Orca is in front). */
-  const report = async (error: unknown, item?: string) => {
-    const text = error instanceof Error ? error.message : String(error)
-    log(`failed: ${text}`)
-    await status.alert('Kanban for Bot: could not open', text, item)
-    const shown = (await orca.host
-      .call('notifications.show', { title: 'Kanban for Bot could not open the board', body: clip(text, 1000) })
-      .catch((e: unknown) => (log(`notifications.show failed: ${String(e)}`), null))) as { delivered?: boolean } | null
-    if (shown && shown.delivered === false) log('notifications.show: the system did not show the notification')
-    return text
-  }
-  /** A finished open: log it and put the status bar back from any earlier alert. */
-  function succeeded(text: string) {
-    log(text)
-    status.clearAlert()
-    void status.refresh().catch((e: unknown) => log(String(e)))
-    return text
-  }
-  const command = (name: string, body: () => Promise<string>) =>
-    orca.commands.register(name, async () => {
-      log(`${name}: start`)
-      status.clearAlert()
-      try {
-        return succeeded(await body())
-      } catch (error) {
-        return report(error)
-      }
-    })
+  const { report, succeeded, command, button } = reporting(orca, status, log)
 
+  // The loopback door: the page again, from this worker, for bots on every computer.
+  const host = doorHost({
+    orca,
+    settings: () => settings,
+    tickets,
+    answers,
+    read,
+    discovery,
+    overviews,
+    opener,
+    openTab,
+    demo,
+    log,
+    port: env.doorPort,
+    float: () => ({ mac: floating.mac, open: windowFromPage }),
+  })
+  void host.start()
+  const doorLink = host.link
+  const floating = floatCommands({
+    settings: () => settings,
+    ...(env.home ? { home: env.home } : {}),
+    door: doorLink,
+    notify: (text) =>
+      void orca.host.call('notifications.show', { title: 'Kanban for Bot', body: text }).catch(() => undefined),
+    log,
+  })
+  orca.panels.handle('float.state', async () => ({ mac: floating.mac }))
+  async function windowFromPage(board?: WindowBoard, allowed?: () => boolean) {
+    if (demo()) return 'Demo: nothing is opened.'
+    if (board) {
+      const match = (await discovery.all()).some((f) => f.host.key === board.hostKey && f.bot.id === board.botId)
+      if (!match || !/^[A-Za-z0-9._-]{1,128}$/.test(board.botId)) return 'The selected bot is unavailable.'
+    }
+    return (await floating.tried(board, allowed)).text
+  }
+  orca.panels.handle('float.open', async ({ botId, hostKey }, { panel }) => ({
+    text: tickets.panelDemo(panel.id) ? 'Demo: nothing is opened.'
+      : await windowFromPage(botId && hostKey ? { botId, hostKey } : undefined, () => !!tickets.panelUntil(panel.id)),
+  }))
   const boards = webCommands({
+    door: doorLink,
     orca,
     web,
     read,
     discovery,
     status,
     opener,
+    tab,
+    where: () => openWhere(settings.openIn),
+    float: floating.tried,
+    ownTab: (found) => openBoard(orca, read, found, log, web.writeBoardFile, 'agents'),
     log,
     demo,
     defaultBot: () => String(settings.defaultBot || ''),
     report,
   })
-  const button = (name: string, body: () => Promise<string>) =>
-    orca.commands.register(name, async () => {
-      log(`${name}: start`)
-      status.clearAlert()
-      return await body()
-    })
   button('kanban-for-bot.web', () => boards.open())
   button('kanban-for-bot.open', () => boards.open())
+  button('kanban-for-bot.browser', () => boards.open(undefined, 'browser'))
+  command('kanban-for-bot.float', floating.open)
   command('kanban-for-bot.tab', async () => openTab(await boards.require()))
-  command('kanban-for-bot.stop', () => boards.stop())
+  command('kanban-for-bot.stop', async () => {
+    tickets.clear()
+    await cleanFloat(env.home).catch(() => 0)
+    return boards.stop()
+  })
   button('kanban-for-bot.needs-you', async () => {
+    if (status.resume() || demo()) return boards.open()
     const waiting = await status.refresh()
+    const failure = await boards.checkWaiting(waiting)
+    if (failure) return failure
     // One question: straight to it, where Orca shows the quick replies and the reply box.
     if (waiting.length === 1) return succeeded(await openItem(opener, waiting[0]!.found.bot.id, waiting[0]!.number))
-    if (waiting.length > 1) {
-      const counts = new Map<string, number>()
-      for (const w of waiting) counts.set(w.found.bot.id, (counts.get(w.found.bot.id) ?? 0) + 1)
-      const top = [...counts].sort((a, b) => b[1] - a[1])[0]![0]
-      return boards.open(waiting.find((w) => w.found.bot.id === top)!.found)
-    }
-    return boards.open()
+    return boards.open(mostWaiting(waiting))
   })
 
   // Visible boards refresh on a timer and soon after agents change status; the status bar on a
@@ -257,7 +371,9 @@ export default async function activate(orca: OrcaWorkerApi, opener: Opener = sys
   }
   statusLoop()
   return () => {
-    boards.close()
+    tickets.clear()
+    void cleanFloat(env.home).catch(() => 0)
+    host.close()
     clearInterval(tick)
     clearTimeout(statusTimer)
     clearTimeout(soon)

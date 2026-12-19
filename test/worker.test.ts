@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrcaWorkerApi } from 'orca/worker'
 import type { Snapshot } from '../src/core/model'
 import * as f from './fixtures'
+import { start } from './activate'
 
 const calls: string[][] = []
 // Every CLI read the worker makes, answered from the fixtures. Anything that would write fails.
 function answer(args: string[]): unknown {
   calls.push(args)
   const has = (flag: string, value?: string) => {
-    const at = args.indexOf(flag)
-    return at >= 0 && (value === undefined || args[at + 1] === value)
+    return args.some((a) => (value === undefined ? a === flag || a.startsWith(flag + '=') : a === `${flag}=${value}`))
   }
   const cmd = args
     .filter((a) => !a.startsWith('-'))
@@ -37,12 +37,13 @@ vi.mock('../src/worker/cli', () => ({ runner: () => async (args: string[]) => an
 
 type Handler = (input: never, meta: { panel: { id: string } }) => Promise<unknown>
 function fakeOrca(settings: Record<string, unknown> = {}) {
+  let changed = () => {}
   const handlers = new Map<string, Handler>()
   const commands = new Map<string, () => Promise<unknown>>()
   const posts: [string, unknown][] = []
   const hostCalls: [string, unknown][] = []
   const api = {
-    settings: { get: async () => settings, onDidChange: () => undefined },
+    settings: { get: async () => ({ ...settings }), onDidChange: (listener: () => void) => (changed = listener) },
     log: () => undefined,
     panels: {
       handle: (name: string, fn: Handler) => handlers.set(name, fn),
@@ -62,8 +63,13 @@ function fakeOrca(settings: Record<string, unknown> = {}) {
     commands: { register: (name: string, fn: () => Promise<unknown>) => commands.set(name, fn) },
     events: { on: () => undefined },
   }
-  const request = (name: string, input: unknown) => handlers.get(name)!(input as never, { panel: { id: 'p1' } })
-  return { api: api as unknown as OrcaWorkerApi, request, commands, posts, hostCalls }
+  const request = (name: string, input: unknown, id = 'p1') => handlers.get(name)!(input as never, { panel: { id } })
+  const setDemo = async (demo: boolean) => {
+    settings.demo = demo
+    changed()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+  return { api: api as unknown as OrcaWorkerApi, request, commands, posts, hostCalls, setDemo }
 }
 
 describe('worker', () => {
@@ -74,9 +80,8 @@ describe('worker', () => {
   afterEach(() => stop?.())
 
   it('reads one bot’s board: items, chats, workspaces and orchestration, all read-only', async () => {
-    const { activate } = { activate: (await import('../src/worker/index')).default }
     const orca = fakeOrca()
-    stop = await activate(orca.api, async () => undefined)
+    stop = await start(orca.api)
     const reply = (await orca.request('board.get', { botId: f.BOT_ID, bot: 'Nova', range: 'all' })) as {
       snapshot: Snapshot
     }
@@ -106,7 +111,7 @@ describe('worker', () => {
   it('opens Orca’s own item view for an answer, and the status bar counts what needs you', async () => {
     const opened: string[] = []
     const orca = fakeOrca()
-    stop = await (await import('../src/worker/index')).default(orca.api, async (url) => void opened.push(url))
+    stop = await start(orca.api, async (url) => void opened.push(url))
     const text = await orca.request('board.open', { botId: f.BOT_ID, bot: 'Nova', kind: 'item', number: 85 })
     expect(opened).toEqual([`orca://bot/${f.BOT_ID}?botItem=85`])
     expect(String(text)).toMatch(/#85/)
@@ -125,18 +130,40 @@ describe('worker', () => {
 
   it('serves demo data without touching the CLI for the board', async () => {
     const orca = fakeOrca({ demo: true })
-    stop = await (await import('../src/worker/index')).default(orca.api, async () => undefined)
+    stop = await start(orca.api)
     const reply = (await orca.request('board.get', { botId: 'x', bot: 'Demo bot', range: 'week' })) as {
       snapshot: Snapshot
     }
     expect(reply.snapshot.demo).toBe(true)
-    expect(reply.snapshot.bot.name).toBe('Demo bot')
+    expect(reply.snapshot.bot.name).toBe('Nova')
+    expect(reply.snapshot.bot.id).toBe('demo-nova')
     expect(calls.filter((a) => a[0] === 'bot')).toEqual([])
+  })
+
+  it('retires the cached board and the old panel when switching into and back out of demo', async () => {
+    const orca = fakeOrca({ answers: true })
+    stop = await start(orca.api)
+    const board = { botId: f.BOT_ID, bot: 'Nova', range: 'today' }
+    await expect(orca.request('board.get', board)).resolves.toMatchObject({ snapshot: { bot: { id: f.BOT_ID } } })
+    await orca.setDemo(true)
+    expect(orca.posts.at(-1)).toEqual(['board.changed', { botId: '', rev: '', demo: true }])
+    const before = calls.length
+    await orca.request('board.refresh', board)
+    await expect(orca.request('board.get', board)).resolves.toMatchObject({ demo: true, snapshot: { bot: { id: 'demo-nova' } } })
+    await orca.setDemo(false)
+    await expect(orca.request('board.mode', {})).resolves.toEqual({ demo: true })
+    await expect(orca.request('overview.get', {})).resolves.toMatchObject({ overview: { answers: { why: 'demo' } } })
+    await expect(orca.request('board.open', { ...board, kind: 'item', number: 85 })).resolves.toMatch(/^Demo/)
+    await expect(orca.request('answer.send', {})).resolves.toMatchObject({ status: 403, body: { code: 'demo' } })
+    expect(calls).toHaveLength(before)
+    expect(orca.hostCalls.slice(-2).every(([, data]) => JSON.stringify(data).includes('Open Kanban'))).toBe(true)
+    await expect(orca.request('board.mode', {}, 'new')).resolves.toEqual({ demo: false })
+    await expect(orca.request('board.get', board, 'new')).resolves.toMatchObject({ snapshot: { bot: { id: f.BOT_ID } } })
   })
 
   it('serves demo data for a board file that asks for it, with the setting off', async () => {
     const orca = fakeOrca()
-    stop = await (await import('../src/worker/index')).default(orca.api, async () => undefined)
+    stop = await start(orca.api)
     const reply = (await orca.request('board.get', {
       botId: 'demo-fast-developer',
       bot: 'Fast Developer',
@@ -165,7 +192,7 @@ describe('worker', () => {
       items: f.openItems.items.map((i) => ({ ...i, description: 'Описание 😀 '.repeat(40_000) })),
     }
     const orca = fakeOrca()
-    stop = await (await import('../src/worker/index')).default(orca.api, async () => undefined)
+    stop = await start(orca.api)
     const original = f.openItems.items
     ;(f.openItems as { items: unknown[] }).items = big.items
     try {

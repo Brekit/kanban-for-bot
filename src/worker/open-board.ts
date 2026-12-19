@@ -9,7 +9,7 @@ import { access, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { BOARD_FILE, serializeBoardFile } from '../core/boardfile'
-import { botOfWorkspace, homeRowOf } from '../core/normalize'
+import { homeRowOf, workspaceOwner } from '../core/agents'
 import type { Discovery, FoundBot, Host } from './discovery'
 import type { Cached } from './read-bot'
 
@@ -46,6 +46,8 @@ export async function openBoard(
   found: FoundBot,
   log: Log = () => undefined,
   writeRemote?: WriteRemote,
+  /** The view the tab opens on (kept in the plugin's own storage, which the tab's page reads). */
+  view?: 'agents' | 'board',
 ): Promise<string> {
   const where = `${found.bot.name} on ${found.host.label}`
   log(`open: ${where} [${found.host.args.join(' ') || 'local'}]`)
@@ -72,6 +74,7 @@ export async function openBoard(
     await writeRemote(found, { path: BOARD_FILE, content })
     log(`open: ${BOARD_FILE} is in ${home.path} on ${found.host.label}`)
   }
+  if (view) await Promise.resolve(orca.storage.set('view-mode', view)).catch((error: unknown) => log(`open: could not set the view (${reason(error)})`))
   try {
     await orca.host.call('workspace.open', { workspaceId: home.workspaceId })
     log('open: workspace.open ok')
@@ -96,38 +99,42 @@ export async function openBoard(
   return `Opened ${found.bot.name}'s board.`
 }
 
-/** The bot whose workspace has focus (its home, or a workspace one of its workers runs in), found
- *  by the focused workspace's id in each bot host's `worktree ps`. */
+/** A missing server folder must not fall through to a local bot with the same name.
+ *  Distinguish an ordinary workspace from a workspace we could not locate at all. */
 export async function focusedBot(
   orca: OrcaWorkerApi,
   read: Cached,
   discovery: Discovery,
-  log: Log = () => undefined,
-): Promise<FoundBot | null> {
-  const context = await orca.host.call('workspace.readContext', {}).catch((error: unknown) => {
-    log(`focus: workspace.readContext failed: ${reason(error)}`)
-    return null
-  })
+  bots: FoundBot[],
+  log: Log,
+): Promise<{ found: FoundBot | null; hostKey?: string }> {
+  const unavailable = () => Error(
+    'The focused workspace is unavailable or ambiguous. Retry after reconnecting, or select the bot’s workspace explicitly.',
+  )
+  const context = await orca.host.call('workspace.readContext', {}).catch(() => { throw unavailable() })
   const workspaceId = context?.workspaceId
-  log(`focus: focused workspace ${workspaceId ?? 'none'}${context?.displayName ? ` (${context.displayName})` : ''}`)
-  if (!workspaceId) return null
-  const bots = await discovery.all()
+  if (!workspaceId) return { found: null }
   const hosts = new Map<string, Host>()
   for (const b of bots) hosts.set(b.host.key, b.host)
-  for (const host of hosts.values()) {
-    const ps = await read(['worktree', 'ps', ...host.args], 15_000).catch((error: unknown) => {
+  const locate = async (host: Host) => {
+    try {
+      const owner = workspaceOwner(await read(['worktree', 'ps', ...host.args], 0), workspaceId)
+      return owner && { host, bot: owner.bot }
+    } catch (error) {
       log(`focus: worktree ps on ${host.label} failed: ${reason(error)}`)
-      return {}
-    })
-    const owner = botOfWorkspace(ps, workspaceId)
-    const hit = owner && bots.find((b) => b.host.key === host.key && b.bot.name === owner.bot)
-    if (hit) {
-      log(`focus: ${workspaceId} belongs to ${hit.bot.name} on ${host.label}`)
-      return hit
+      return null
     }
   }
-  log(
-    `focus: ${workspaceId} is not a bot's workspace on ${[...hosts.values()].map((h) => h.label).join(', ') || 'any host'}`,
-  )
-  return null
+  let matches = (await Promise.all([...hosts.values()].map(locate))).filter((row) => row !== null)
+  // The workspace in front can be on a computer that has no bots of its own.
+  if (!matches.length) {
+    const rest = (await discovery.hosts()).filter((h) => !hosts.has(h.key))
+    matches = (await Promise.all(rest.map(locate))).filter((row) => row !== null)
+  }
+  const match = matches[0]
+  if (!match || matches.length !== 1) throw unavailable()
+  if (!match.bot) return { found: null, hostKey: match.host.key }
+  const owners = bots.filter((b) => b.host.key === match.host.key && b.bot.name === match.bot)
+  if (owners.length !== 1) throw unavailable()
+  return { found: owners[0]! }
 }

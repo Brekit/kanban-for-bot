@@ -1,8 +1,10 @@
-// Builds the three committed files from source:
+// Builds the four committed files from source:
 //   editor/board.html       one self-contained document (inline script, inline styles, the font as
 //                           a data: URL). Orca's browser-style srcdoc frame allows nothing else
 //                           (`connect-src 'none'`, no relative files), and the desktop's isolated
 //                           frame runs the same file unchanged.
+//   editor/web.html         the same page for an ordinary browser tab (ui/web.ts: the stand-in for
+//                           Orca's plugin frame), served by the plugin's own loopback door.
 //   server/board-server.cjs the web board's server in one file with its page inside, which the
 //                           plugin installs on the computer the bot lives on. It needs only Node.
 import { build } from 'esbuild'
@@ -18,7 +20,7 @@ const script = async (entry) => {
   return out.outputFiles[0].text.replace(/<\/(script)/gi, '<\\/$1')
 }
 const font = (await readFile(join(root, 'ui/fonts/geist.woff2'))).toString('base64')
-const css = (await readFile(join(root, 'ui/styles.css'), 'utf8'))
+const css = ((await readFile(join(root, 'ui/styles.css'), 'utf8')) + (await readFile(join(root, 'ui/agents.css'), 'utf8')))
   .replace("url('./fonts/geist.woff2')", `url(data:font/woff2;base64,${font})`)
   .replace(/\/\*[^]*?\*\//g, '')
   .replace(/\n\s*/g, '\n')
@@ -49,6 +51,8 @@ size('editor/board.html', editor)
 
 // The empty icon keeps the browser from asking the server for /favicon.ico.
 const page = document(await script('ui/web.ts'), '<link rel="icon" href="data:,">\n')
+await writeFile(join(root, 'editor/web.html'), page)
+size('editor/web.html', page)
 const server = await build({
   ...common,
   entryPoints: [join(root, 'src/server/main.ts')],

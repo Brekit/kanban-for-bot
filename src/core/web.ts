@@ -1,14 +1,22 @@
 // What the web board's server, its page and the plugin agree on.
 import type { Snapshot } from './model'
-import { obj, rows } from './normalize'
+import { obj, rows } from './parse'
 
 export const DEFAULT_PORT = 47615
+/** The plugin's own loopback door. */
+export const LOCAL_PORT = 47616
+export const LIVE_SECONDS = { default: 5, min: 2, max: 60 }
+/** The setting, kept to its range. */
+export const liveSeconds = (value: unknown) =>
+  Math.min(LIVE_SECONDS.max, Math.max(LIVE_SECONDS.min, Math.round(Number(value)) || LIVE_SECONDS.default))
 /** How many ports from the preferred one the server tries when it is taken. */
 export const PORT_TRIES = 20
 
 export interface WebBot {
   id: string
   name: string
+  /** Only the local door disambiguates names shared across computers. */
+  hostLabel?: string
 }
 export interface BotsReply {
   bots: WebBot[]
@@ -31,6 +39,11 @@ export interface EnsureRequest {
   hosts: string[]
   /** Also serve requests from public internet addresses. */
   allowPublic: boolean
+  /** Seconds between the page's asks (the "webLiveSeconds" setting). */
+  liveSeconds?: number
+  /** Whether agents' activity text (tool input, last words, asked text) goes to the page; the
+   *  "webActivityText" setting. Absent means on. Never sent on public addresses either way. */
+  activityText?: boolean
   /** RSA public key (SPKI, base64) the access key is sealed with, so it is never printed in clear. */
   publicKey: string
   /** Create this board file if it is missing. */

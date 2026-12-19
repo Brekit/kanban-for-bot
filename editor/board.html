@@ -917,6 +917,786 @@ padding: 10px 14px;
 box-shadow: var(--shadow);
 z-index: 30;
 }
+.viewbar {
+display: flex;
+align-items: center;
+gap: 10px;
+padding: 10px 16px;
+border-bottom: 1px solid var(--line);
+flex-wrap: wrap;
+}
+.spacer {
+flex: 1;
+min-width: 4px;
+}
+.vtabs {
+display: inline-flex;
+gap: 2px;
+padding: 3px;
+background: var(--lane);
+border: 1px solid var(--line);
+border-radius: 10px;
+}
+.vtab {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+border: 0;
+background: transparent;
+color: var(--dim);
+padding: 5px 12px;
+border-radius: 7px;
+font-weight: 600;
+min-height: 30px;
+}
+.vtab[aria-selected='true'] {
+background: var(--raise);
+color: var(--fg);
+}
+.vtab-count {
+background: var(--needs);
+color: #14171b;
+border-radius: 999px;
+font-size: 11px;
+font-weight: 700;
+padding: 0 6px;
+}
+.live {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+color: var(--dim);
+font-size: 12px;
+}
+.cdot {
+width: 8px;
+height: 8px;
+border-radius: 50%;
+background: var(--run);
+flex: none;
+}
+.live.bad .cdot {
+background: var(--bad);
+}
+.cdot-needs {
+background: var(--needs);
+}
+.banner {
+display: flex;
+align-items: center;
+gap: 10px;
+flex-wrap: wrap;
+margin: 10px 16px 0;
+padding: 8px 12px;
+border: 1px solid var(--bad);
+background: var(--bad-soft);
+border-radius: var(--r);
+}
+.view-board {
+position: relative;
+flex: 1;
+min-height: 0;
+}
+#app {
+display: flex;
+flex-direction: column;
+height: 100%;
+}
+.view-agents {
+flex: 1;
+min-height: 0;
+overflow-y: auto;
+}
+.agents-page {
+padding: 10px 16px 24px;
+}
+.agents-page .chips {
+margin-bottom: 12px;
+}
+.cols {
+display: grid;
+grid-template-columns: minmax(0, 1fr) 400px;
+gap: 18px;
+align-items: start;
+}
+.agents-page.no-needs .cols {
+grid-template-columns: minmax(0, 1fr);
+}
+.agents-page.no-needs .col-needs {
+display: none;
+}
+.agents-page .ap-head {
+display: flex;
+align-items: center;
+gap: 8px;
+padding: 4px 2px 8px;
+}
+.agents-page .ap-note {
+color: var(--dim);
+font-size: 12px;
+}
+.agents-page .count {
+color: var(--dim);
+}
+.blocks,
+.cards {
+display: flex;
+flex-direction: column;
+gap: 12px;
+}
+.agent-bot {
+background: var(--card);
+border: 1px solid var(--line);
+border-radius: 10px;
+overflow: hidden;
+}
+.ab-head {
+display: flex;
+align-items: center;
+gap: 8px;
+padding: 8px 12px;
+flex-wrap: wrap;
+}
+.ab-name {
+font-size: 14px;
+}
+.ab-counts {
+color: var(--dim);
+}
+.ab-counts.has-needs {
+color: var(--needs);
+}
+.avatar {
+background: hsl(var(--hue, 250) 55% 50%);
+}
+.tag {
+border: 1px solid var(--line);
+border-radius: 5px;
+padding: 0 6px;
+font: 12px var(--mono);
+color: var(--dim);
+background: var(--lane);
+}
+.ab-paused {
+color: var(--needs);
+border-color: var(--needs);
+}
+.ab-error {
+display: flex;
+align-items: center;
+gap: 10px;
+padding: 8px 12px;
+color: var(--bad);
+border-top: 1px solid var(--line);
+}
+.arow {
+display: flex;
+flex-direction: column;
+gap: 3px;
+padding: 8px 12px;
+border-top: 1px solid var(--line);
+border-left: 3px solid transparent;
+}
+.arow.indent {
+padding-left: 32px;
+}
+.arow.s-needs_you,
+.arow.s-needs_orca {
+border-left-color: var(--needs);
+}
+.arow.s-failed,
+.arow.s-interrupted,
+.arow.s-never_started {
+border-left-color: var(--bad);
+}
+.l1,
+.l2 {
+display: flex;
+align-items: center;
+gap: 8px;
+min-width: 0;
+}
+.l2 {
+padding-left: 22px;
+color: var(--dim);
+}
+.l1 .icon,
+.l1 .glyph {
+width: 14px;
+height: 14px;
+flex: none;
+}
+.kind {
+color: var(--dim);
+}
+.a-title {
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+min-width: 0;
+}
+.a-word {
+font-weight: 650;
+white-space: nowrap;
+}
+.a-when {
+color: var(--dim);
+white-space: nowrap;
+}
+.s-needs_you .a-word,
+.s-needs_orca .a-word,
+.g-needs {
+color: var(--needs);
+}
+.s-working .a-word {
+color: var(--run);
+}
+.s-watching .a-word,
+.s-waiting .a-word,
+.g-wait {
+color: var(--wait);
+}
+.s-failed .a-word,
+.s-interrupted .a-word,
+.s-never_started .a-word,
+.g-bad {
+color: var(--bad);
+}
+.a-num {
+font-variant-numeric: tabular-nums;
+color: var(--faint);
+}
+.a-detail {
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+min-width: 0;
+}
+.tool {
+font: 12px var(--mono);
+background: var(--lane);
+border: 1px solid var(--line);
+border-radius: 4px;
+padding: 0 5px;
+}
+.tool-input {
+font: 12px var(--mono);
+}
+.earlier,
+.more,
+.others {
+margin: 0;
+padding: 8px 12px;
+color: var(--dim);
+border-top: 1px solid var(--line);
+}
+.others {
+border: 0;
+}
+.ghost,
+.ans-pill,
+.link {
+font: inherit;
+cursor: pointer;
+}
+.ghost {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+background: transparent;
+border: 1px solid var(--line);
+border-radius: 7px;
+padding: 4px 10px;
+color: var(--fg);
+min-height: 30px;
+}
+.ghost:hover {
+background: var(--raise);
+}
+.ans-pill {
+border: 1px solid var(--needs);
+color: var(--needs);
+background: transparent;
+border-radius: 999px;
+padding: 1px 12px;
+font-weight: 650;
+}
+.link {
+background: none;
+border: 0;
+padding: 0;
+color: var(--accent);
+text-decoration: underline;
+}
+.need {
+background: var(--card);
+border: 1px solid var(--line);
+border-left: 3px solid var(--needs);
+border-radius: 10px;
+padding: 10px 12px;
+display: flex;
+flex-direction: column;
+gap: 8px;
+scroll-margin: 12px;
+}
+.need:focus {
+outline: 2px solid var(--accent);
+outline-offset: 2px;
+}
+.need-top {
+display: flex;
+align-items: center;
+gap: 8px;
+flex-wrap: wrap;
+}
+.need-top .avatar {
+width: 22px;
+height: 22px;
+}
+.need-num,
+.need-chat {
+color: var(--dim);
+display: inline-flex;
+align-items: center;
+gap: 4px;
+}
+.need-wait {
+margin-left: auto;
+color: var(--dim);
+}
+.need-title {
+margin: 0;
+font-size: 15px;
+overflow-wrap: anywhere;
+}
+.need-bot,
+.need-chat,
+.ab-name {
+overflow-wrap: anywhere;
+min-width: 0;
+}
+.need-gist {
+display: none;
+margin: 0;
+color: var(--dim);
+overflow-wrap: anywhere;
+}
+.q-box {
+border: 1px solid var(--line);
+background: var(--needs-soft);
+border-radius: 8px;
+padding: 10px 12px;
+display: flex;
+flex-direction: column;
+gap: 10px;
+}
+.q-box p {
+margin: 0;
+overflow-wrap: anywhere;
+}
+.q-head {
+font-size: 14px;
+overflow-wrap: anywhere;
+}
+.q-full summary {
+cursor: pointer;
+color: var(--dim);
+min-height: 24px;
+}
+.q-text {
+margin: 6px 0 0;
+white-space: pre-wrap;
+overflow-wrap: anywhere;
+font: 12px/1.5 var(--sans);
+max-height: 320px;
+overflow: auto;
+}
+.options {
+list-style: none;
+margin: 6px 0 0;
+padding: 0;
+display: flex;
+flex-direction: column;
+gap: 6px;
+}
+.option {
+display: flex;
+gap: 10px;
+align-items: flex-start;
+border-left: 2px solid var(--line);
+padding: 2px 0 2px 10px;
+}
+.option.recommended {
+border-left-color: var(--needs);
+}
+.q-readonly {
+color: var(--dim);
+font-size: 12px;
+}
+.opt-body {
+display: flex;
+flex-direction: column;
+min-width: 0;
+flex: 1;
+}
+.opt-label {
+font-weight: 650;
+overflow-wrap: anywhere;
+}
+.opt-detail {
+color: var(--dim);
+overflow-wrap: anywhere;
+}
+.opt-rec {
+display: inline-flex;
+align-items: center;
+gap: 4px;
+color: var(--needs);
+font-weight: 650;
+font-size: 12px;
+white-space: nowrap;
+}
+.need-foot {
+display: flex;
+gap: 8px;
+align-items: center;
+}
+.need-toggle {
+display: none;
+}
+.need .answer.primary {
+padding: 7px 14px;
+}
+.orca-only-list {
+display: flex;
+flex-direction: column;
+gap: 8px;
+}
+.only-orca {
+margin: 14px 2px 6px;
+color: var(--dim);
+font-weight: 500;
+}
+.orca-row {
+display: flex;
+align-items: center;
+gap: 8px;
+background: var(--card);
+border: 1px solid var(--line);
+border-left: 3px solid var(--needs);
+border-radius: 10px;
+padding: 8px 12px;
+}
+.orca-text {
+flex: 1;
+min-width: 0;
+}
+.orca-l1 {
+overflow-wrap: anywhere;
+}
+.orca-l2 {
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+}
+.orca-l2 {
+font: 12px var(--mono);
+color: var(--dim);
+}
+.empty-needs {
+color: var(--dim);
+margin: 6px 2px;
+}
+.scrim {
+display: none;
+}
+.agent-now {
+display: flex;
+flex-direction: column;
+gap: 4px;
+border: 1px solid var(--line);
+border-radius: 8px;
+padding: 8px 10px;
+}
+.agent-now p {
+margin: 0;
+overflow-wrap: anywhere;
+}
+@media (max-width: 1099px) {
+.cols {
+grid-template-columns: minmax(0, 1fr);
+}
+.col-needs {
+order: -1;
+}
+}
+@media (max-width: 760px) {
+.agents-page {
+padding: 8px 10px 20px;
+}
+.need:not(.open) .need-answer,
+.need .q-box,
+.need .need-foot .answer {
+display: none;
+}
+.need.open .q-box {
+display: flex;
+}
+.need.open .need-foot .answer {
+display: inline-flex;
+}
+.need:not(.open) .need-gist {
+display: block;
+}
+.need.open .need-gist {
+display: none;
+}
+.need-toggle .icon {
+margin-left: 6px;
+}
+.need.open .need-toggle .icon {
+transform: rotate(180deg);
+}
+.need-toggle {
+display: inline-flex;
+margin-left: auto;
+align-items: center;
+border: 1px solid var(--line);
+background: transparent;
+border-radius: 7px;
+padding: 5px 12px;
+min-height: 34px;
+}
+.need.open .need-toggle {
+margin-left: 0;
+}
+.with-drawer .scrim {
+display: block;
+position: fixed;
+inset: 0;
+background: #000a;
+z-index: 4;
+}
+.drawer {
+position: fixed;
+inset: 0 0 0 auto;
+width: 88%;
+z-index: 6;
+}
+}
+@media (max-width: 430px) {
+.viewbar {
+padding: 8px 10px;
+}
+.vtab,
+.ghost,
+.ans-pill,
+.need-toggle,
+.need .answer,
+.icon-btn,
+.q-full summary,
+.chip {
+min-height: 44px;
+}
+.ans-pill {
+padding: 0 14px;
+}
+.bot-picker,
+input,
+textarea,
+select {
+font-size: 16px;
+}
+.link {
+min-height: 44px;
+display: inline-flex;
+align-items: center;
+}
+.icon-btn {
+min-width: 44px;
+}
+.viewbar .spacer {
+flex-basis: 100%;
+height: 0;
+}
+.agents-page .chips {
+overflow-x: auto;
+flex-wrap: nowrap;
+}
+.l1 {
+flex-wrap: wrap;
+}
+.a-title {
+white-space: normal;
+}
+.a-detail {
+white-space: normal;
+}
+.orca-row {
+flex-wrap: wrap;
+}
+}
+@media (max-width: 340px) {
+.need-top,
+.ab-head {
+gap: 6px;
+}
+.opt-rec {
+white-space: normal;
+}
+}
+.opt-pick {
+all: unset;
+box-sizing: border-box;
+display: flex;
+gap: 10px;
+align-items: flex-start;
+width: 100%;
+cursor: pointer;
+border-radius: 6px;
+padding: 2px 6px;
+margin: -2px -6px;
+}
+.opt-pick:hover:not(:disabled) {
+background: var(--raise);
+}
+.opt-pick:focus-visible {
+outline: 2px solid var(--accent);
+outline-offset: 1px;
+}
+.opt-pick::before {
+content: '';
+flex: none;
+width: 14px;
+height: 14px;
+margin-top: 3px;
+border: 1.5px solid var(--faint);
+border-radius: 50%;
+}
+.opt-pick[role='checkbox']::before {
+border-radius: 3px;
+}
+.opt-pick[aria-checked='true']::before {
+border-color: var(--accent);
+background: radial-gradient(circle, var(--accent) 0 38%, transparent 42%);
+}
+.opt-pick[role='checkbox'][aria-checked='true']::before {
+background: var(--accent);
+}
+.opt-pick:disabled {
+cursor: default;
+opacity: 0.6;
+}
+.option.picked {
+border-left-color: var(--accent);
+}
+.need-answer {
+display: flex;
+flex-direction: column;
+gap: 8px;
+}
+.need-answer [hidden] {
+display: none;
+}
+.ans-why,
+.ans-hint,
+.ans-count,
+.ans-goes {
+margin: 0;
+color: var(--dim);
+font-size: 12px;
+}
+.ans-count {
+text-align: right;
+}
+.ans-own {
+align-self: flex-start;
+}
+.ans-label {
+display: flex;
+flex-direction: column;
+gap: 4px;
+font-weight: 650;
+}
+.ans-label textarea {
+font: 13px/1.5 var(--sans);
+color: var(--fg);
+background: var(--bg);
+border: 1px solid var(--line);
+border-radius: 6px;
+padding: 6px 8px;
+resize: vertical;
+width: 100%;
+box-sizing: border-box;
+}
+.ans-strip {
+border: 1px solid var(--accent);
+border-radius: 8px;
+padding: 10px 12px;
+display: flex;
+flex-direction: column;
+gap: 6px;
+background: var(--raise);
+}
+.ans-strip p {
+margin: 0;
+overflow-wrap: anywhere;
+}
+.ans-yours {
+white-space: pre-wrap;
+font-weight: 650;
+}
+.ans-actions {
+display: flex;
+gap: 8px;
+align-items: center;
+margin-top: 4px;
+}
+.ans-send {
+margin-left: 24px;
+}
+.ans-send:disabled {
+opacity: 0.5;
+cursor: default;
+}
+.ans-result {
+margin: 0;
+font-size: 13px;
+}
+.ans-result.bad {
+color: var(--bad);
+}
+.ans-result-actions {
+display: flex;
+gap: 8px;
+flex-wrap: wrap;
+}
+.need.frozen {
+border-left-color: var(--accent);
+}
+.answers-on {
+display: flex;
+gap: 10px;
+align-items: center;
+justify-content: space-between;
+border: 1px solid var(--accent);
+border-radius: 8px;
+padding: 6px 12px;
+margin-bottom: 8px;
+font-weight: 650;
+}
+.answers-on[hidden] {
+display: none;
+}
+@media (max-width: 760px) {
+.need .ans-label textarea {
+font-size: 16px;
+}
+.need .ans-own,
+.need .ans-actions button {
+min-height: 44px;
+}
+}
 </style>
 </head>
 <body>
@@ -945,6 +1725,10 @@ z-index: 30;
       ...v.demo === true && v.view && typeof v.view === "object" && !Array.isArray(v.view) ? { view: v.view } : {}
     };
   }
+
+  // src/core/demo.ts
+  var H = 60 * 60 * 1e3;
+  var DEMO_BOT = { id: "demo-nova", name: "Nova" };
 
   // src/core/labels.ts
   var en = {
@@ -993,10 +1777,91 @@ z-index: 30;
     pickBot: "Bot",
     noKey: "This link has no valid key. Open the board with the Kanban button in Orca.",
     serverGone: "The board server is not answering. Press the Kanban button in Orca again: it starts the server anew.",
+    updated: "The board was updated",
+    missingBot: "This bot is unavailable. Reopen its board when it is back.",
+    partial: "Some data is unavailable or out of date. Retrying\u2026",
     noBots: "There are no bots on this server.",
     opening: "Opening Orca\u2026 If nothing happens, allow your browser to open Orca.",
+    openedByPlugin: "Opening it in Orca\u2026",
     demoNoOpen: "Demo data: there is nothing to open in Orca.",
+    demoChanged: "Live data hidden. Reopen Kanban for the demo. To see live data, turn Demo data off and open Kanban again.",
     webHint: "Press the Kanban button in Orca to try again. Server log: ~/.orca/kanban-for-bot/server.log",
+    answerShort: "Answer",
+    vAgents: "Agents",
+    vBoard: "Board",
+    allBots: "All bots",
+    fAll: "All",
+    fNeeds: "Needs you",
+    fWorking: "Working",
+    fWaiting: "Waiting",
+    fFailed: "Failed",
+    fIdle: "Idle or done",
+    sNeedsYou: "Needs you",
+    sNeedsOrca: "Needs you in Orca",
+    sWorking: "Working",
+    sQuiet: "Working, quiet {n}",
+    sWatching: "Watching",
+    sWaiting: "Waiting",
+    sFailed: "Failed",
+    sInterrupted: "Interrupted",
+    sNeverStarted: "Never started",
+    sIdle: "Idle",
+    sDone: "Done",
+    paused: "Paused",
+    said: "Said:",
+    asked: "Asked you:",
+    boardAnswered: "You answered from the board:",
+    waitsOnLine: "Waits on:",
+    reasonLine: "Reason:",
+    home: "Home",
+    workerKind: "Worker",
+    earlier: "Finished earlier: {n}",
+    earlierFailed: "{n} finished earlier, {f} of them failed",
+    moreRows: "More agents: {n}",
+    othersLine: "Agents in workspaces that have no bot: {n}",
+    botsLine: "Bots: {n}",
+    inWork: "In progress: {n}",
+    planned2: "Planned: {n}",
+    waits2: "Waiting: {n}",
+    needs2: "Need you: {n}",
+    readOnly: "Read-only",
+    readOnlyNote: "This page only reads. Answer in Orca with the button below.",
+    filterLabel: "Filter",
+    staleLive: "No answer for {n} s",
+    keyLive: "Not connected",
+    floatButton: "Floating window",
+    floatTitle: "Show this page in the floating window (macOS, Kanban Float)",
+    backToWindow: "Open the board from Orca: press \u201CFloating window\u201D on the Kanban page, or run the command \u201COpen Kanban for Bot in the floating window\u201D.",
+    olderServer: "The board server on {host} is an older version. Press Kanban in Orca to update it.",
+    liveDown: "Live state unavailable since {t}",
+    cutShort: "List is cut short",
+    live: "Live \xB7 {n} s",
+    offlineRetry: "No connection \xB7 retrying in {n} s",
+    fullText: "Full question text",
+    chooseOne: "one of these",
+    chooseMany: "any of these",
+    recommended: "recommended",
+    imagesAttached: "Images attached to the question: {n}.",
+    answeredInOrca: "Answered in Orca only",
+    noOptions: "This question has no options. Answer it in Orca.",
+    noOptionsWords: "This question has no options. Answer it in your own words below.",
+    agentNow: "Agent now",
+    lastNews: "last news {t}",
+    noDataSince: "No data since {t}",
+    noDataFrom: "No data from {c} since {t}",
+    thisComputer: "this computer",
+    retry: "Retry",
+    serverSilent: "The board server is not answering. Showing the picture from {t}. Press the Kanban button in Orca: it starts the server again.",
+    orcaSilent: "Orca on the board\u2019s computer is not answering. Check that Orca is running there.",
+    noKeyPage: "This link has no valid key. Open the board with the Kanban button in Orca.",
+    nothingWaits: "Nothing is waiting for you. Agents working: {n}.",
+    waitsFor: "waits {t}",
+    needsYouHead: "Needs you",
+    oldestFirst: "oldest first",
+    toBoard: "Board",
+    noAgents: "No agents to show.",
+    closeSheet: "Close",
+    ago: "{t} ago",
     loadFailed: "The board could not be loaded",
     logsHint: "Details: orca plugin logs brekit.kanban-for-bot (installed from a folder: local.kanban-for-bot)"
   };
@@ -1046,10 +1911,91 @@ z-index: 30;
     pickBot: "\u0411\u043E\u0442",
     noKey: "\u0412 \u044D\u0442\u043E\u0439 \u0441\u0441\u044B\u043B\u043A\u0435 \u043D\u0435\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u044E\u0449\u0435\u0433\u043E \u043A\u043B\u044E\u0447\u0430. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0434\u043E\u0441\u043A\u0443 \u043A\u043D\u043E\u043F\u043A\u043E\u0439 Kanban \u0432 Orca.",
     serverGone: "\u0421\u0435\u0440\u0432\u0435\u0440 \u0434\u043E\u0441\u043A\u0438 \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 Kanban \u0432 Orca \u0435\u0449\u0451 \u0440\u0430\u0437: \u043E\u043D\u0430 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442 \u0441\u0435\u0440\u0432\u0435\u0440 \u0437\u0430\u043D\u043E\u0432\u043E.",
+    updated: "\u0414\u043E\u0441\u043A\u0430 \u043E\u0431\u043D\u043E\u0432\u0438\u043B\u0430\u0441\u044C",
+    missingBot: "\u042D\u0442\u043E\u0442 \u0431\u043E\u0442 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u041A\u043E\u0433\u0434\u0430 \u043E\u043D \u0432\u0435\u0440\u043D\u0451\u0442\u0441\u044F, \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0435\u0433\u043E \u0434\u043E\u0441\u043A\u0443 \u0435\u0449\u0451 \u0440\u0430\u0437.",
+    partial: "\u0427\u0430\u0441\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0445 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0438\u043B\u0438 \u0443\u0441\u0442\u0430\u0440\u0435\u043B\u0430. \u041F\u043E\u0432\u0442\u043E\u0440\u044F\u0435\u043C \u0437\u0430\u043F\u0440\u043E\u0441\u2026",
     noBots: "\u041D\u0430 \u044D\u0442\u043E\u043C \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u043D\u0435\u0442 \u0431\u043E\u0442\u043E\u0432.",
     opening: "\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u044E Orca\u2026 \u0415\u0441\u043B\u0438 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043F\u0440\u043E\u0438\u0441\u0445\u043E\u0434\u0438\u0442, \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0443 \u043E\u0442\u043A\u0440\u044B\u0442\u044C Orca.",
+    openedByPlugin: "\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u044E \u0432 Orca\u2026",
     demoNoOpen: "\u0414\u0435\u043C\u043E-\u0434\u0430\u043D\u043D\u044B\u0435: \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0442\u044C \u0432 Orca \u043D\u0435\u0447\u0435\u0433\u043E.",
+    demoChanged: "\u0414\u0430\u043D\u043D\u044B\u0435 \u0441\u043A\u0440\u044B\u0442\u044B. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 Kanban \u0437\u0430\u043D\u043E\u0432\u043E \u0434\u043B\u044F \u043F\u043E\u043A\u0430\u0437\u0430 \u043F\u0440\u0438\u043C\u0435\u0440\u0430. \u0414\u043B\u044F \u0440\u0430\u0431\u043E\u0442\u044B \u0432\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u0435 Demo data \u0438 \u0437\u0430\u043D\u043E\u0432\u043E \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 Kanban.",
     webHint: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 Kanban \u0432 Orca, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C. \u0416\u0443\u0440\u043D\u0430\u043B \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435: ~/.orca/kanban-for-bot/server.log",
+    answerShort: "\u041E\u0442\u0432\u0435\u0442\u0438\u0442\u044C",
+    vAgents: "\u0410\u0433\u0435\u043D\u0442\u044B",
+    vBoard: "\u0414\u043E\u0441\u043A\u0430",
+    allBots: "\u0412\u0441\u0435 \u0431\u043E\u0442\u044B",
+    fAll: "\u0412\u0441\u0435",
+    fNeeds: "\u0416\u0434\u0451\u0442 \u0432\u0430\u0441",
+    fWorking: "\u0420\u0430\u0431\u043E\u0442\u0430\u044E\u0442",
+    fWaiting: "\u041E\u0436\u0438\u0434\u0430\u044E\u0442",
+    fFailed: "\u0421\u0431\u043E\u0439",
+    fIdle: "\u0421\u0432\u043E\u0431\u043E\u0434\u043D\u044B \u0438\u043B\u0438 \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u043B\u0438",
+    sNeedsYou: "\u0416\u0434\u0451\u0442 \u0432\u0430\u0441",
+    sNeedsOrca: "\u0416\u0434\u0451\u0442 \u0432\u0430\u0441 \u0432 Orca",
+    sWorking: "\u0420\u0430\u0431\u043E\u0442\u0430\u0435\u0442",
+    sQuiet: "\u0420\u0430\u0431\u043E\u0442\u0430\u0435\u0442, \u0442\u0438\u0445\u043E {n}",
+    sWatching: "\u041D\u0430\u0431\u043B\u044E\u0434\u0430\u0435\u0442",
+    sWaiting: "\u041E\u0436\u0438\u0434\u0430\u0435\u0442",
+    sFailed: "\u0421\u0431\u043E\u0439",
+    sInterrupted: "\u041F\u0440\u0435\u0440\u0432\u0430\u043D",
+    sNeverStarted: "\u041D\u0435 \u0437\u0430\u043F\u0443\u0449\u0435\u043D",
+    sIdle: "\u0421\u0432\u043E\u0431\u043E\u0434\u0435\u043D",
+    sDone: "\u0413\u043E\u0442\u043E\u0432\u043E",
+    paused: "\u041F\u0430\u0443\u0437\u0430",
+    said: "\u0421\u043A\u0430\u0437\u0430\u043B:",
+    asked: "\u0421\u043F\u0440\u043E\u0441\u0438\u043B:",
+    boardAnswered: "\u0412\u044B \u043E\u0442\u0432\u0435\u0442\u0438\u043B\u0438 \u0441 \u0434\u043E\u0441\u043A\u0438:",
+    waitsOnLine: "\u0416\u0434\u0451\u0442:",
+    reasonLine: "\u041F\u0440\u0438\u0447\u0438\u043D\u0430:",
+    home: "Home",
+    workerKind: "\u0412\u043E\u0440\u043A\u0435\u0440",
+    earlier: "\u0417\u0430\u043A\u043E\u043D\u0447\u0438\u043B\u0438 \u0440\u0430\u043D\u044C\u0448\u0435: {n}",
+    earlierFailed: "\u0417\u0430\u043A\u043E\u043D\u0447\u0438\u043B\u0438 \u0440\u0430\u043D\u044C\u0448\u0435: {n}, \u0438\u0437 \u043D\u0438\u0445 \u0441\u043E \u0441\u0431\u043E\u0435\u043C: {f}",
+    moreRows: "\u0415\u0449\u0451 \u0430\u0433\u0435\u043D\u0442\u043E\u0432: {n}",
+    othersLine: "\u0410\u0433\u0435\u043D\u0442\u043E\u0432 \u0432 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043E\u0431\u043B\u0430\u0441\u0442\u044F\u0445 \u0431\u0435\u0437 \u0431\u043E\u0442\u0430: {n}",
+    botsLine: "\u0431\u043E\u0442\u043E\u0432: {n}",
+    inWork: "\u0412 \u0440\u0430\u0431\u043E\u0442\u0435: {n}",
+    planned2: "\u0417\u0430\u043F\u043B\u0430\u043D\u0438\u0440\u043E\u0432\u0430\u043D\u043E: {n}",
+    waits2: "\u041E\u0436\u0438\u0434\u0430\u044E\u0442: {n}",
+    needs2: "\u0416\u0434\u0443\u0442 \u0432\u0430\u0441: {n}",
+    readOnly: "\u0422\u043E\u043B\u044C\u043A\u043E \u0447\u0442\u0435\u043D\u0438\u0435",
+    readOnlyNote: "\u042D\u0442\u0430 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u0447\u0438\u0442\u0430\u0435\u0442. \u041E\u0442\u0432\u0435\u0442\u044C\u0442\u0435 \u0432 Orca \u043A\u043D\u043E\u043F\u043A\u043E\u0439 \u043D\u0438\u0436\u0435.",
+    filterLabel: "\u0424\u0438\u043B\u044C\u0442\u0440",
+    staleLive: "\u041D\u0435\u0442 \u043E\u0442\u0432\u0435\u0442\u0430 {n} \u0441",
+    keyLive: "\u041D\u0435\u0442 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F",
+    floatButton: "\u041F\u043B\u0430\u0432\u0430\u044E\u0449\u0435\u0435 \u043E\u043A\u043D\u043E",
+    floatTitle: "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u044D\u0442\u0443 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443 \u0432 \u043F\u043B\u0430\u0432\u0430\u044E\u0449\u0435\u043C \u043E\u043A\u043D\u0435 (macOS, Kanban Float)",
+    backToWindow: "\u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0434\u043E\u0441\u043A\u0443 \u0438\u0437 Orca: \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041F\u043B\u0430\u0432\u0430\u044E\u0449\u0435\u0435 \u043E\u043A\u043D\u043E\xBB \u043D\u0430 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0435 Kanban \u0438\u043B\u0438 \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \xABOpen Kanban for Bot in the floating window\xBB.",
+    olderServer: "\u0421\u0435\u0440\u0432\u0435\u0440 \u0434\u043E\u0441\u043A\u0438 \u043D\u0430 {host} \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 Kanban \u0432 Orca, \u0447\u0442\u043E\u0431\u044B \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0435\u0433\u043E.",
+    liveDown: "\u0416\u0438\u0432\u043E\u0435 \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0441 {t}",
+    cutShort: "\u0421\u043F\u0438\u0441\u043E\u043A \u043E\u0431\u0440\u0435\u0437\u0430\u043D",
+    live: "\u041D\u0430 \u0441\u0432\u044F\u0437\u0438 \xB7 {n} \u0441",
+    offlineRetry: "\u041D\u0435\u0442 \u0441\u0432\u044F\u0437\u0438 \xB7 \u043F\u043E\u0432\u0442\u043E\u0440 \u0447\u0435\u0440\u0435\u0437 {n} \u0441",
+    fullText: "\u041F\u043E\u043B\u043D\u044B\u0439 \u0442\u0435\u043A\u0441\u0442 \u0432\u043E\u043F\u0440\u043E\u0441\u0430",
+    chooseOne: "\u043E\u0434\u0438\u043D \u0438\u0437 \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432",
+    chooseMany: "\u043B\u044E\u0431\u044B\u0435 \u0438\u0437 \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432",
+    recommended: "\u0440\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0443\u0435\u0442\u0441\u044F",
+    imagesAttached: "\u041A \u0432\u043E\u043F\u0440\u043E\u0441\u0443 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u043E \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u0439: {n}.",
+    answeredInOrca: "\u041E\u0442\u0432\u0435\u0447\u0430\u0435\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u0432 Orca",
+    noOptions: "\u0423 \u0432\u043E\u043F\u0440\u043E\u0441\u0430 \u043D\u0435\u0442 \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432. \u041E\u0442\u0432\u0435\u0442\u044C\u0442\u0435 \u043D\u0430 \u043D\u0435\u0433\u043E \u0432 Orca.",
+    noOptionsWords: "\u0423 \u0432\u043E\u043F\u0440\u043E\u0441\u0430 \u043D\u0435\u0442 \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432. \u041E\u0442\u0432\u0435\u0442\u044C\u0442\u0435 \u043D\u0430 \u043D\u0435\u0433\u043E \u0441\u0432\u043E\u0438\u043C\u0438 \u0441\u043B\u043E\u0432\u0430\u043C\u0438 \u043D\u0438\u0436\u0435.",
+    agentNow: "\u0410\u0433\u0435\u043D\u0442 \u0441\u0435\u0439\u0447\u0430\u0441",
+    lastNews: "\u043F\u043E\u0441\u043B\u0435\u0434\u043D\u044F\u044F \u043D\u043E\u0432\u043E\u0441\u0442\u044C {t}",
+    noDataSince: "\u041D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445 \u0441 {t}",
+    noDataFrom: "\u041D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445 \u043E\u0442 {c} \u0441 {t}",
+    thisComputer: "\u044D\u0442\u043E\u0433\u043E \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0430",
+    retry: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C",
+    serverSilent: "\u0421\u0435\u0440\u0432\u0435\u0440 \u0434\u043E\u0441\u043A\u0438 \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442. \u041F\u043E\u043A\u0430\u0437\u0430\u043D\u0430 \u043A\u0430\u0440\u0442\u0438\u043D\u0430 \u043D\u0430 {t}. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 Kanban \u0432 Orca: \u043E\u043D\u0430 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442 \u0441\u0435\u0440\u0432\u0435\u0440 \u0437\u0430\u043D\u043E\u0432\u043E.",
+    orcaSilent: "Orca \u043D\u0430 \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0435 \u0434\u043E\u0441\u043A\u0438 \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E Orca \u0442\u0430\u043C \u0437\u0430\u043F\u0443\u0449\u0435\u043D\u0430.",
+    noKeyPage: "\u0412 \u044D\u0442\u043E\u0439 \u0441\u0441\u044B\u043B\u043A\u0435 \u043D\u0435\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u044E\u0449\u0435\u0433\u043E \u043A\u043B\u044E\u0447\u0430. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0434\u043E\u0441\u043A\u0443 \u043A\u043D\u043E\u043F\u043A\u043E\u0439 Kanban \u0432 Orca.",
+    nothingWaits: "\u0412\u0430\u0441 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0436\u0434\u0451\u0442. \u0420\u0430\u0431\u043E\u0442\u0430\u044E\u0442 \u0430\u0433\u0435\u043D\u0442\u043E\u0432: {n}.",
+    waitsFor: "\u0436\u0434\u0451\u0442 {t}",
+    needsYouHead: "\u0416\u0434\u0451\u0442 \u0432\u0430\u0441",
+    oldestFirst: "\u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0441\u0430\u043C\u044B\u0435 \u0434\u0430\u0432\u043D\u0438\u0435",
+    toBoard: "\u0414\u043E\u0441\u043A\u0430",
+    noAgents: "\u041F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0442\u044C \u043D\u0435\u0447\u0435\u0433\u043E.",
+    closeSheet: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C",
+    ago: "{t} \u043D\u0430\u0437\u0430\u0434",
     loadFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0434\u043E\u0441\u043A\u0443",
     logsHint: "\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u043E\u0441\u0442\u0438: orca plugin logs brekit.kanban-for-bot (\u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D \u0438\u0437 \u043F\u0430\u043F\u043A\u0438: local.kanban-for-bot)"
   };
@@ -1072,10 +2018,246 @@ z-index: 30;
     }
   };
   var workerStateWord = (w, state) => workerStates[w === ru ? "ru" : "en"][state];
+  var inWindow = false;
+  var runsInWindow = () => inWindow;
+  var windowed = /* @__PURE__ */ new Map();
   function words(locale) {
-    return locale?.toLowerCase().startsWith("ru") ? ru : en;
+    const base = locale?.toLowerCase().startsWith("ru") ? ru : en;
+    if (!inWindow) return base;
+    let swapped = windowed.get(base);
+    if (!swapped) {
+      const back = base.backToWindow;
+      const ruBase = base === ru;
+      windowed.set(
+        base,
+        swapped = {
+          ...base,
+          noKey: back,
+          noKeyPage: back,
+          serverGone: `${ruBase ? "\u0421\u0435\u0440\u0432\u0435\u0440 \u0434\u043E\u0441\u043A\u0438 \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442." : "The board server is not answering."} ${back}`,
+          serverSilent: `${ruBase ? "\u0421\u0435\u0440\u0432\u0435\u0440 \u0434\u043E\u0441\u043A\u0438 \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442. \u041F\u043E\u043A\u0430\u0437\u0430\u043D\u0430 \u043A\u0430\u0440\u0442\u0438\u043D\u0430 \u043D\u0430 {t}." : "The board server is not answering. Showing the picture from {t}."} ${back}`
+        }
+      );
+    }
+    return swapped;
   }
   var statusWord = (w, s) => w[s];
+  var fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
+
+  // ui/age.ts
+  function age(at, now, locale) {
+    if (!at) return "";
+    const seconds = Math.max(0, Math.round((now - at) / 1e3));
+    const unit = (n, name) => new Intl.NumberFormat(locale, { style: "unit", unit: name, unitDisplay: "short" }).format(n);
+    if (seconds < 60) return unit(seconds, "second");
+    if (seconds < 3600) return unit(Math.round(seconds / 60), "minute");
+    if (seconds < 86400) return unit(Math.round(seconds / 3600), "hour");
+    return unit(Math.round(seconds / 86400), "day");
+  }
+  var clock = (at, locale) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+
+  // ui/agents-types.ts
+  var needKey = (bot, need) => bot.hostKey === "local" ? `${bot.id}:${need.uid}` : JSON.stringify([bot.hostKey, bot.id, need.uid]);
+  var extrasOf = (bot) => bot;
+  var inOrcaOnly = (row) => row.state === "needs_orca" || row.state === "needs_you" && !!row.prompt;
+  var needsCount = (overview) => overview.bots.reduce((n, b) => n + b.needs.length + b.agents.filter((a) => a.state === "needs_orca").length, 0);
+  var incomplete = (o) => o.incomplete || o.bots.some((b) => !b.ok || b.live?.ok === false);
+  var quietMs = (overview, fallbackSeconds = 5) => Math.max(20, 3 * (overview.poll ?? fallbackSeconds)) * 1e3;
+  function quiet(overview, now) {
+    const limit = quietMs(overview);
+    const label = (b) => b.host ?? "";
+    const named = (bots) => [...new Set(bots.map(label).filter(Boolean))];
+    const dataAt = overview.dataAt ?? overview.at;
+    if (now - dataAt > limit) return { since: dataAt, computers: named(overview.bots) };
+    const old = overview.bots.filter((b) => !b.ok && b.lastOkAt !== void 0 && now - b.lastOkAt > limit);
+    if (!old.length) return null;
+    return { since: Math.min(...old.map((b) => b.lastOkAt)), computers: named(old) };
+  }
+
+  // src/core/answer.ts
+  var LIMITS = { text: 2e3, lines: 40, label: 200, id: 128, choices: 20, index: 99 };
+  var GUARD_MS = 800;
+  var QUIET_AFTER_MS = 5 * 6e4;
+  function cleanText(raw) {
+    const text = raw.replace(/\r\n?/g, "\n").normalize("NFC").trim();
+    if (/[\u0000-\u0008\u000b-\u001f\u007f-\u009f‪-‮⁦-⁩]/.test(text)) return { ok: false };
+    if (text.length < 1 || text.length > LIMITS.text || text.split("\n").length > LIMITS.lines) return { ok: false };
+    return { ok: true, text };
+  }
+
+  // ui/answer-state.ts
+  var blank = (eventId, signature) => ({
+    signature,
+    eventId,
+    own: false,
+    picks: {},
+    text: "",
+    stage: "edit",
+    requestId: null,
+    since: 0,
+    sentAt: null,
+    note: null,
+    wait: 0
+  });
+  var NOTES = {
+    no_session: "blocked",
+    answers_off: "off",
+    read_only_session: "blocked",
+    text_off: "textOff",
+    demo: "demo",
+    not_waiting: "notWaiting",
+    no_such_item: "notWaiting",
+    no_such_bot: "notWaiting",
+    question_changed: "changed",
+    reply_changed: "changed",
+    duplicate: "duplicate",
+    busy: "busy",
+    rate_limited: "rate",
+    not_sent: "notSent",
+    no_workspace: "noWorkspace",
+    bad_request: "bad"
+  };
+  var newId = () => {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  };
+  function createAnswers(o) {
+    const drafts = /* @__PURE__ */ new Map();
+    const id = o.id ?? newId;
+    function draftOf(key, question) {
+      let d = drafts.get(key);
+      const eventId = question?.eventId ?? null;
+      const signature = JSON.stringify(question);
+      if (!d) drafts.set(key, d = blank(eventId, signature));
+      else if (d.signature !== signature) {
+        const had = d.stage !== "edit" || Object.keys(d.picks).length > 0;
+        d = { ...blank(eventId, signature), text: d.text, own: d.own && d.text !== "", note: had ? "changed" : null };
+        drafts.set(key, d);
+      }
+      return d;
+    }
+    const words2 = (d, q) => d.own || q.decisions.length === 0;
+    const complete = (d, q) => words2(d, q) ? cleanText(d.text).ok : q.decisions.length > 0 && q.decisions.every((_, i) => (d.picks[i]?.length ?? 0) > 0);
+    function settle(d, q) {
+      if (d.stage === "sending" || d.stage === "sent") return;
+      d.stage = complete(d, q) ? "confirm" : "edit";
+      d.since = o.now();
+      d.note = words2(d, q) && d.text.length && d.stage === "edit" ? "bad" : null;
+      o.changed();
+      if (d.stage === "confirm") setTimeout(o.changed, GUARD_MS + 30);
+    }
+    const busy = (d) => d.stage === "sending" || d.stage === "sent" || d.stage === "unknown";
+    function payload(bot, need, d, requestId) {
+      const q = need.question;
+      if (!q?.eventId) return null;
+      const base = {
+        requestId,
+        hostKey: bot.hostKey,
+        botId: bot.id,
+        item: { number: need.number, uid: need.uid },
+        question: { eventId: q.eventId, ...q.digest ? { digest: q.digest } : {} }
+      };
+      if (words2(d, q)) return { ...base, text: d.text };
+      return {
+        ...base,
+        choices: Object.entries(d.picks).flatMap(
+          ([decision, replies]) => replies.map((reply) => ({
+            decision: Number(decision),
+            reply,
+            label: q.decisions[Number(decision)]?.replies[reply]?.label ?? ""
+          }))
+        )
+      };
+    }
+    async function post(key, bot, need, d, requestId) {
+      const body = payload(bot, need, d, requestId);
+      if (!body) return;
+      if (d.stage === "unknown") body.check = true;
+      const stale = () => drafts.get(key) !== d || d.requestId !== requestId;
+      d.stage = "sending";
+      d.note = null;
+      d.requestId = requestId;
+      o.changed();
+      let reply;
+      try {
+        reply = await o.request(body);
+      } catch {
+        if (stale()) return;
+        d.stage = "unknown";
+        o.changed();
+        return;
+      }
+      if (stale()) return;
+      const out = reply.body;
+      if (out.outcome === "sent") {
+        d.stage = "sent";
+        d.sentAt = out.sentAt;
+      } else if (out.outcome === "unknown" || body.check) d.stage = "unknown";
+      else {
+        d.note = NOTES[out.code] ?? "bad";
+        d.wait = out.retryAfter ?? 0;
+        if (out.code === "question_changed" || out.code === "reply_changed") {
+          d.picks = {};
+          d.stage = "edit";
+          d.requestId = null;
+        } else d.stage = d.note === "blocked" || d.note === "notWaiting" || d.note === "duplicate" ? "edit" : complete(d, need.question) ? "confirm" : "edit";
+        d.since = o.now();
+        if (d.stage === "confirm") setTimeout(o.changed, GUARD_MS + 30);
+      }
+      o.changed();
+    }
+    return {
+      draftOf,
+      clear: () => drafts.clear(),
+      complete,
+      words: words2,
+      busy,
+      peek: (key) => drafts.get(key),
+      pick(key, q, decision, reply) {
+        const d = draftOf(key, q);
+        if (busy(d) || d.own) return;
+        const multi = q.decisions[decision]?.multi === true;
+        const now = d.picks[decision] ?? [];
+        d.picks[decision] = now.includes(reply) ? now.filter((r) => r !== reply) : multi ? [...now, reply] : [reply];
+        if (d.picks[decision].length === 0) delete d.picks[decision];
+        settle(d, q);
+      },
+      own(key, q, on) {
+        const d = draftOf(key, q);
+        if (busy(d)) return;
+        d.own = on;
+        d.picks = {};
+        settle(d, q);
+      },
+      type(key, q, text) {
+        const d = draftOf(key, q);
+        if (busy(d)) return;
+        d.text = text.slice(0, LIMITS.text * 2);
+        settle(d, q);
+      },
+      reset(key, q) {
+        const d = draftOf(key, q);
+        if (busy(d)) return;
+        Object.assign(d, blank(d.eventId, d.signature));
+        o.changed();
+      },
+      /** "Send answer": ignored while the guard runs, and never from a key press (it is a click handler only). */
+      send(key, bot, need) {
+        const d = draftOf(key, need.question);
+        if (need.answered || d.stage !== "confirm" || o.now() - d.since < GUARD_MS || !o.online()) return;
+        void post(key, bot, need, d, id());
+      },
+      /** "Check delivery" and "Try again" after an unconfirmed send repeat the same request id. */
+      check(key, bot, need) {
+        const d = draftOf(key, need.question);
+        if (need.answered?.outcome === "sent" || d.stage !== "unknown" || !d.requestId) return;
+        void post(key, bot, need, d, d.requestId);
+      },
+      forget(key) {
+        drafts.delete(key);
+      }
+    };
+  }
 
   // src/core/model.ts
   var openStatuses = ["needs_you", "in_progress", "waiting", "planned"];
@@ -1185,6 +2367,14 @@ z-index: 30;
     return snapshot.tasks.filter((t) => t.status === "needs_you");
   }
 
+  // src/core/overview-rows.ts
+  var QUIET_MS = 10 * 6e4;
+  var FINISHED_MS = 60 * 6e4;
+  var segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter() : null;
+
+  // src/core/overview.ts
+  var counterOf = (state) => state === "needs_you" || state === "needs_orca" ? "needs" : state === "working" || state === "quiet" ? "working" : state === "watching" || state === "waiting" ? "waiting" : state === "failed" || state === "interrupted" || state === "never_started" ? "failed" : "idle";
+
   // ui/dom.ts
   function h(tag, attrs = null, ...children) {
     const [name, ...classes] = tag.split(".");
@@ -1223,6 +2413,8 @@ z-index: 30;
     question: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
     user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
     layers: "m12 2 10 5-10 5L2 7zM2 17l10 5 10-5M2 12l10 5 10-5",
+    lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
+    check: "M20 6 9 17l-5-5",
     star: "m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"
   };
   function icon(name, cls = "") {
@@ -1286,6 +2478,1099 @@ z-index: 30;
   var when = (at, locale) => new Date(at).toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   var plain = (text) => text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/(\*\*|__)(.+?)\1/g, "$2").replace(/`([^`]+)`/g, "$1").replace(/^#{1,6}\s+/gm, "");
 
+  // ui/keyed.ts
+  var pinned = (el) => el.dataset.pinned === "1" || el.contains(document.activeElement);
+  function reconcile(parent, items, spec, cache) {
+    const wanted = /* @__PURE__ */ new Set();
+    const order = [];
+    for (const item of items) {
+      const key = spec.key(item);
+      wanted.add(key);
+      let el = cache.get(key);
+      if (!el) {
+        el = spec.make(item);
+        el.dataset.key = key;
+        cache.set(key, el);
+      }
+      spec.update(el, item);
+      order.push(el);
+    }
+    for (const [key, el] of cache)
+      if (!wanted.has(key)) {
+        el.remove();
+        cache.delete(key);
+      }
+    const here = Array.from(parent.children).filter((c) => wanted.has(c.dataset.key ?? ""));
+    const slots = new Array(order.length);
+    const fixed = /* @__PURE__ */ new Set();
+    for (const el of order) {
+      const index = here.indexOf(el);
+      if (index >= 0 && pinned(el)) {
+        slots[Math.min(index, order.length - 1)] = el;
+        fixed.add(el);
+      }
+    }
+    const rest = order.filter((el) => !fixed.has(el));
+    for (let i = 0; i < slots.length; i++) slots[i] ??= rest.shift();
+    let before = null;
+    for (let i = slots.length - 1; i >= 0; i--) {
+      const el = slots[i];
+      if (!fixed.has(el) && (el.parentNode !== parent || el.nextSibling !== before)) parent.insertBefore(el, before);
+      before = el;
+    }
+  }
+  function setText(el, text) {
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  // ui/agent-row.ts
+  function glyph(state) {
+    switch (state) {
+      case "needs_you":
+        return icon("question", "g-needs");
+      case "needs_orca":
+        return icon("lock", "g-needs");
+      case "working":
+        return statusGlyph("working", 0.5);
+      case "quiet":
+        return statusGlyph("working", 0.25);
+      case "watching":
+        return icon("clock", "g-wait");
+      case "waiting":
+        return icon("clock", "g-wait");
+      case "failed":
+        return statusGlyph("failed", 1);
+      case "interrupted":
+        return icon("block", "g-bad");
+      case "never_started":
+        return statusGlyph("missing", 0);
+      case "done":
+        return statusGlyph("done", 1);
+      default:
+        return statusGlyph("planned", 0);
+    }
+  }
+  function stateWord(w, row, now, locale) {
+    const word = {
+      needs_you: w.sNeedsYou,
+      needs_orca: w.sNeedsOrca,
+      working: w.sWorking,
+      quiet: fill(w.sQuiet, { n: age(row.updatedAt, now, locale) }),
+      watching: w.sWatching,
+      waiting: w.sWaiting,
+      failed: w.sFailed,
+      interrupted: w.sInterrupted,
+      never_started: w.sNeverStarted,
+      idle: w.sIdle,
+      done: w.sDone
+    };
+    return word[row.state];
+  }
+  function stateTime(row, now, locale) {
+    const quiet2 = row.state === "quiet";
+    const at = quiet2 ? null : row.state === "working" || row.state === "watching" ? row.updatedAt : row.since ?? row.updatedAt;
+    return age(at, now, locale);
+  }
+  var askedLine = (row, w) => `${row.askedBy === "board" ? w.boardAnswered : w.asked} ${row.asked}`;
+  function detail(row, w) {
+    if (row.tool && row.state === "working") return ["tool", `${row.tool.name}\0${row.tool.input}`];
+    if (row.reason) return ["reason", `${w.reasonLine} ${row.reason}`];
+    if (row.waitsOn) return ["text", `${w.waitsOnLine} ${row.waitsOn}`];
+    if (row.asked && (row.state === "needs_you" || row.state === "needs_orca")) return ["text", askedLine(row, w)];
+    if (row.tool) return ["tool", `${row.tool.name}\0${row.tool.input}`];
+    if (row.said) return ["text", `${w.said} ${row.said}`];
+    return null;
+  }
+  function makeRow() {
+    return h(
+      "div.arow",
+      null,
+      h(
+        "div.l1",
+        null,
+        h("span.glyph-slot"),
+        h("span.kind-slot"),
+        h("strong.a-title"),
+        h("span.tag.a-agent"),
+        h("span.a-kids"),
+        h("span.spacer"),
+        h("span.a-word"),
+        h("span.a-when")
+      ),
+      h("div.l2", null, h("span.a-num"), h("span.a-detail"), h("span.spacer"), h("span.a-action"))
+    );
+  }
+  function updateRow(el, ctx, bot, row) {
+    const { w, now, locale } = ctx;
+    el.className = `arow s-${row.state} k-${row.kind}${row.parent ? " indent" : ""}`;
+    const sig = `${row.state}|${row.kind}`;
+    const slot = el.querySelector(".glyph-slot");
+    if (slot.getAttribute("data-sig") !== sig) {
+      slot.setAttribute("data-sig", sig);
+      slot.replaceChildren(glyph(row.state));
+      el.querySelector(".kind-slot").replaceChildren(
+        icon(row.kind === "home" ? "home" : row.kind === "chat" ? "chat" : "branch", "kind")
+      );
+    }
+    setText(el.querySelector(".a-title"), row.kind === "home" ? w.home : row.title);
+    const tag = el.querySelector(".a-agent");
+    tag.hidden = !row.agent;
+    setText(tag, row.agent ?? "");
+    const kids = el.querySelector(".a-kids");
+    kids.hidden = !row.children;
+    setText(kids, row.children ? `+${row.children}` : "");
+    setText(el.querySelector(".a-word"), stateWord(w, row, now, locale));
+    setText(el.querySelector(".a-when"), stateTime(row, now, locale));
+    setText(el.querySelector(".a-num"), row.item ? `#${row.item.number}` : "");
+    const d = detail(row, w);
+    const text = el.querySelector(".a-detail");
+    const dsig = d ? d.join("|") : "";
+    if (text.getAttribute("data-sig") !== dsig) {
+      text.setAttribute("data-sig", dsig);
+      if (!d) text.replaceChildren();
+      else if (d[0] === "tool") {
+        const [name, input] = d[1].split("\0");
+        text.replaceChildren(h("code.tool", null, name), " ", h("span.tool-input", null, input ?? ""));
+      } else text.replaceChildren(d[1]);
+    }
+    const action = el.querySelector(".a-action");
+    const wants = row.state === "needs_you" && row.item ? row.item.number : null;
+    if (action.getAttribute("data-sig") !== String(wants)) {
+      action.setAttribute("data-sig", String(wants));
+      action.replaceChildren(
+        ...wants === null ? [] : [h("button.ans-pill", { type: "button", onclick: () => ctx.act.showNeed(bot, wants) }, w.answerShort)]
+      );
+    }
+  }
+
+  // src/core/answer-words.ts
+  var en2 = {
+    whySetting: "Answers from the board are switched off in the plugin settings. Answer in Orca.",
+    whyReadOnly: "This page is read-only. With answers enabled, open a new plugin tab or run the floating window command in Orca.",
+    whyDemo: "Demo: nothing is sent.",
+    whyUnsupported: "This page cannot send answers. Answer in Orca.",
+    onUntil: "Answers are on until {t}",
+    on: "Answers are on",
+    block: "Block answers",
+    blockHint: "Block answers in every active tab and window. The plugin setting stays on.",
+    blocked: "Answers are blocked. Open a new plugin tab or run the floating window command in Orca.",
+    ownWords: "Answer in my own words",
+    backToChoices: "Back to the choices",
+    textLabel: "Your answer in your own words",
+    textHint: "Enter makes a new line. Outer spaces are trimmed. Press Send answer to send.",
+    count: "{n} of {max}",
+    to: "To: {bot} \xB7 #{n} {title}",
+    yours: "Your answer:",
+    sendsTo: "It goes to {bot} as a message about this task (this is not Orca\u2019s own answer button). Sending does not change the task status. You cannot undo it.",
+    send: "Send answer",
+    sending: "Sending\u2026",
+    reset: "Reset",
+    sent: "Sent at {t}. Waiting for {bot} to take the answer. The task stays in \u201CNeeds you\u201D until the bot moves it.",
+    answered: "The question from {bot} was answered at {t}. Check the task in Orca.",
+    pending: "An answer to this question is awaiting confirmation. Check the task in Orca.",
+    refusedHere: "Your answer was not sent.",
+    quiet: "The question from {bot} is still listed after 5 minutes. Check the task in Orca.",
+    unknown: "Not confirmed. The answer may or may not have reached the bot. Look at the task in Orca before answering again.",
+    check: "Check delivery",
+    openInOrca: "Open in Orca",
+    notSent: "Not sent. Orca did not take the message, so nothing reached the bot.",
+    tryAgain: "Try again",
+    noWorkspace: "Open a workspace in Orca first: the plugin needs one to send from. Nothing was sent.",
+    notWaiting: "The task no longer waits for you. Nothing was sent.",
+    changed: "The bot changed its question. Review the new question.",
+    rate: "Too many answers in a row. Try again in {n} s.",
+    busy: "Your answer was not sent. Another answer for this task is in progress.",
+    duplicate: "An answer for this question was sent or is awaiting confirmation. Nothing more was sent.",
+    off: "Answers from the board are switched off. Nothing was sent.",
+    textOff: "Answering in your own words is switched off in the plugin settings. Nothing was sent.",
+    bad: "Check the answer. Use 1\u20132000 characters, up to 40 lines and no control characters.",
+    offline: "No connection. Your choice is kept; sending waits until the page is back.",
+    demo: "Demo: nothing is sent.",
+    star: "recommended",
+    pickMany: "any of these",
+    pickOne: "one of these"
+  };
+  var ru2 = {
+    whySetting: "\u041E\u0442\u0432\u0435\u0442\u044B \u0441 \u0434\u043E\u0441\u043A\u0438 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u044B \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u043F\u043B\u0430\u0433\u0438\u043D\u0430. \u041E\u0442\u0432\u0435\u0442\u044C\u0442\u0435 \u0432 Orca.",
+    whyReadOnly: "\u0417\u0434\u0435\u0441\u044C \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0442\u043E\u043B\u044C\u043A\u043E \u0447\u0442\u0435\u043D\u0438\u0435. \u0415\u0441\u043B\u0438 \u043E\u0442\u0432\u0435\u0442\u044B \u0432\u043A\u043B\u044E\u0447\u0435\u043D\u044B, \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043D\u043E\u0432\u0443\u044E \u0432\u043A\u043B\u0430\u0434\u043A\u0443 \u043F\u043B\u0430\u0433\u0438\u043D\u0430 \u0438\u043B\u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u043E\u043A\u043D\u043E \u043A\u043E\u043C\u0430\u043D\u0434\u043E\u0439 \u0438\u0437 Orca.",
+    whyDemo: "\u0414\u0435\u043C\u043E: \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u0442\u0441\u044F.",
+    whyUnsupported: "\u0421 \u044D\u0442\u043E\u0439 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u044B \u043D\u0435\u043B\u044C\u0437\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043E\u0442\u0432\u0435\u0442. \u041E\u0442\u0432\u0435\u0442\u044C\u0442\u0435 \u0432 Orca.",
+    onUntil: "\u041E\u0442\u0432\u0435\u0442\u044B \u0432\u043A\u043B\u044E\u0447\u0435\u043D\u044B \u0434\u043E {t}",
+    on: "\u041E\u0442\u0432\u0435\u0442\u044B \u0432\u043A\u043B\u044E\u0447\u0435\u043D\u044B",
+    block: "\u0417\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u0442\u044C",
+    blockHint: "\u0417\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043E\u0442\u0432\u0435\u0442\u044B \u0432\u043E \u0432\u0441\u0435\u0445 \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u0445 \u0432\u043A\u043B\u0430\u0434\u043A\u0430\u0445 \u0438 \u043E\u043A\u043D\u0430\u0445. \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430 \u043F\u043B\u0430\u0433\u0438\u043D\u0430 \u043E\u0441\u0442\u0430\u043D\u0435\u0442\u0441\u044F \u0432\u043A\u043B\u044E\u0447\u0451\u043D\u043D\u043E\u0439.",
+    blocked: "\u041E\u0442\u0432\u0435\u0442\u044B \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D\u044B. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043D\u043E\u0432\u0443\u044E \u0432\u043A\u043B\u0430\u0434\u043A\u0443 \u043F\u043B\u0430\u0433\u0438\u043D\u0430 \u0438\u043B\u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u043E\u043A\u043D\u043E \u043A\u043E\u043C\u0430\u043D\u0434\u043E\u0439 \u0438\u0437 Orca.",
+    ownWords: "\u041E\u0442\u0432\u0435\u0442\u0438\u0442\u044C \u0441\u0432\u043E\u0438\u043C\u0438 \u0441\u043B\u043E\u0432\u0430\u043C\u0438",
+    backToChoices: "\u0412\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F \u043A \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u0430\u043C",
+    textLabel: "\u0412\u0430\u0448 \u043E\u0442\u0432\u0435\u0442 \u0441\u0432\u043E\u0438\u043C\u0438 \u0441\u043B\u043E\u0432\u0430\u043C\u0438",
+    textHint: "Enter \u043F\u0435\u0440\u0435\u043D\u043E\u0441\u0438\u0442 \u0441\u0442\u0440\u043E\u043A\u0443. \u041F\u0440\u043E\u0431\u0435\u043B\u044B \u043F\u043E \u043A\u0440\u0430\u044F\u043C \u0443\u0434\u0430\u043B\u044F\u044E\u0442\u0441\u044F. \u0414\u043B\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043E\u0442\u0432\u0435\u0442\xBB.",
+    count: "{n} \u0438\u0437 {max}",
+    to: "\u041A\u043E\u043C\u0443: {bot} \xB7 #{n} {title}",
+    yours: "\u0412\u0430\u0448 \u043E\u0442\u0432\u0435\u0442:",
+    sendsTo: "\u0423\u0439\u0434\u0451\u0442 \u0431\u043E\u0442\u0443 {bot} \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435\u043C \u043A \u044D\u0442\u043E\u0439 \u0437\u0430\u0434\u0430\u0447\u0435 (\u044D\u0442\u043E \u043D\u0435 \u043A\u043D\u043E\u043F\u043A\u0430 \u043E\u0442\u0432\u0435\u0442\u0430 \u0441\u0430\u043C\u043E\u0439 Orca). \u0421\u0442\u0430\u0442\u0443\u0441 \u0437\u0430\u0434\u0430\u0447\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u0441\u044F \u043E\u0442 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438. \u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u043D\u0435\u043B\u044C\u0437\u044F.",
+    send: "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043E\u0442\u0432\u0435\u0442",
+    sending: "\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u043C\u2026",
+    reset: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C",
+    sent: "\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E \u0432 {t}. \u0416\u0434\u0451\u043C, \u043A\u043E\u0433\u0434\u0430 {bot} \u0432\u043E\u0437\u044C\u043C\u0451\u0442 \u043E\u0442\u0432\u0435\u0442. \u0417\u0430\u0434\u0430\u0447\u0430 \u043E\u0441\u0442\u0430\u043D\u0435\u0442\u0441\u044F \u0432 \xAB\u0416\u0434\u0451\u0442 \u0432\u0430\u0441\xBB, \u043F\u043E\u043A\u0430 \u0431\u043E\u0442 \u0435\u0451 \u043D\u0435 \u043F\u0435\u0440\u0435\u0432\u0435\u0434\u0451\u0442.",
+    answered: "\u041D\u0430 \u0432\u043E\u043F\u0440\u043E\u0441 \u043E\u0442 {bot} \u0443\u0436\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B\u0438 \u0432 {t}. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 Orca.",
+    pending: "\u041E\u0442\u0432\u0435\u0442 \u043D\u0430 \u044D\u0442\u043E\u0442 \u0432\u043E\u043F\u0440\u043E\u0441 \u0436\u0434\u0451\u0442 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 Orca.",
+    refusedHere: "\u0412\u0430\u0448 \u043E\u0442\u0432\u0435\u0442 \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D.",
+    quiet: "\u0412\u043E\u043F\u0440\u043E\u0441 \u043E\u0442 {bot} \u0432\u0441\u0451 \u0435\u0449\u0451 \u0432 \u0441\u043F\u0438\u0441\u043A\u0435 \u0441\u043F\u0443\u0441\u0442\u044F 5 \u043C\u0438\u043D\u0443\u0442. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 Orca.",
+    unknown: "\u041D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u043E. \u041E\u0442\u0432\u0435\u0442 \u043C\u043E\u0433 \u0434\u043E\u0439\u0442\u0438, \u0430 \u043C\u043E\u0433 \u0438 \u043D\u0435\u0442. \u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 Orca, \u043F\u0440\u0435\u0436\u0434\u0435 \u0447\u0435\u043C \u043E\u0442\u0432\u0435\u0447\u0430\u0442\u044C \u0441\u043D\u043E\u0432\u0430.",
+    check: "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0434\u043E\u0441\u0442\u0430\u0432\u043A\u0443",
+    openInOrca: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0432 Orca",
+    notSent: "\u041D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E. Orca \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u043B\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435, \u0434\u043E \u0431\u043E\u0442\u0430 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0434\u043E\u0448\u043B\u043E.",
+    tryAgain: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C",
+    noWorkspace: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0432 Orca \u043B\u044E\u0431\u043E\u0435 \u0440\u0430\u0431\u043E\u0447\u0435\u0435 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u043E: \u043F\u043B\u0430\u0433\u0438\u043D\u0443 \u043D\u0443\u0436\u043D\u043E \u043E\u0442\u043A\u0443\u0434\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C. \u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E.",
+    notWaiting: "\u0417\u0430\u0434\u0430\u0447\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0436\u0434\u0451\u0442 \u0432\u0430\u0441. \u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E.",
+    changed: "\u0411\u043E\u0442 \u0438\u0437\u043C\u0435\u043D\u0438\u043B \u0432\u043E\u043F\u0440\u043E\u0441. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043D\u043E\u0432\u044B\u0439 \u0432\u043E\u043F\u0440\u043E\u0441.",
+    rate: "\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u043C\u043D\u043E\u0433\u043E \u043E\u0442\u0432\u0435\u0442\u043E\u0432 \u043F\u043E\u0434\u0440\u044F\u0434. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 {n} \u0441.",
+    busy: "\u0412\u0430\u0448 \u043E\u0442\u0432\u0435\u0442 \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D. \u0414\u0440\u0443\u0433\u043E\u0439 \u043E\u0442\u0432\u0435\u0442 \u043F\u043E \u044D\u0442\u043E\u0439 \u0437\u0430\u0434\u0430\u0447\u0435 \u0443\u0436\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u0442\u0441\u044F.",
+    duplicate: "\u041E\u0442\u0432\u0435\u0442 \u043D\u0430 \u044D\u0442\u043E\u0442 \u0432\u043E\u043F\u0440\u043E\u0441 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D \u0438\u043B\u0438 \u0436\u0434\u0451\u0442 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F. \u0411\u043E\u043B\u044C\u0448\u0435 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E.",
+    off: "\u041E\u0442\u0432\u0435\u0442\u044B \u0441 \u0434\u043E\u0441\u043A\u0438 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u044B. \u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E.",
+    textOff: "\u041E\u0442\u0432\u0435\u0442 \u0441\u0432\u043E\u0438\u043C\u0438 \u0441\u043B\u043E\u0432\u0430\u043C\u0438 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u043F\u043B\u0430\u0433\u0438\u043D\u0430. \u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E.",
+    bad: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043E\u0442\u0432\u0435\u0442. \u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043E\u0442 1 \u0434\u043E 2000 \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432, \u0434\u043E 40 \u0441\u0442\u0440\u043E\u043A, \u0431\u0435\u0437 \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u044E\u0449\u0438\u0445 \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432.",
+    offline: "\u041D\u0435\u0442 \u0441\u0432\u044F\u0437\u0438. \u0412\u0430\u0448 \u0432\u044B\u0431\u043E\u0440 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D; \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0436\u0434\u0451\u0442, \u043F\u043E\u043A\u0430 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u0432\u0435\u0440\u043D\u0451\u0442\u0441\u044F.",
+    demo: "\u0414\u0435\u043C\u043E: \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u0442\u0441\u044F.",
+    star: "\u0440\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0443\u0435\u0442\u0441\u044F",
+    pickMany: "\u043B\u044E\u0431\u044B\u0435 \u0438\u0437 \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432",
+    pickOne: "\u043E\u0434\u0438\u043D \u0438\u0437 \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432"
+  };
+  function answerWords(locale) {
+    const russian = locale?.toLowerCase().startsWith("ru");
+    const words2 = russian ? ru2 : en2;
+    if (!runsInWindow()) return words2;
+    const hint = russian ? "\u0417\u0434\u0435\u0441\u044C \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0442\u043E\u043B\u044C\u043A\u043E \u0447\u0442\u0435\u043D\u0438\u0435. \u0415\u0441\u043B\u0438 \u043E\u0442\u0432\u0435\u0442\u044B \u0432\u043A\u043B\u044E\u0447\u0435\u043D\u044B, \u0441\u043D\u043E\u0432\u0430 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \xABOpen Kanban for Bot in the floating window\xBB \u0432 Orca." : "This window is read-only. With answers enabled, run \u201COpen Kanban for Bot in the floating window\u201D in Orca again.";
+    return { ...words2, whyReadOnly: hint, blocked: hint };
+  }
+
+  // ui/answer-box.ts
+  var answerable = (ctx, need) => ctx.overview.answers.mode !== "off" && !!need.question?.eventId && need.question.decisions.length > 0;
+  var asks = (ctx, need) => ctx.overview.answers.mode !== "off" && !!need.question?.eventId && (need.question.decisions.length > 0 || ctx.overview.answers.mode === "text");
+  var recipient = (bot) => bot.host ? `${bot.name} \xB7 ${bot.host}` : bot.name;
+  var fulls = /* @__PURE__ */ new WeakMap();
+  function makeAnswer() {
+    const el = h("div.need-answer", null, h("p.ans-why"), h("p.ans-receipt", { role: "status" }));
+    fulls.set(el, makeControls());
+    return el;
+  }
+  function makeControls() {
+    return h(
+      "div.ans-full",
+      null,
+      h("button.link.ans-own", { type: "button" }),
+      h(
+        "div.ans-text",
+        null,
+        h("label.ans-label", null, h("span.ans-label-text"), h("textarea", { rows: 4, maxlength: LIMITS.text * 2, spellcheck: "true" })),
+        h("p.ans-hint"),
+        h("p.ans-count")
+      ),
+      h(
+        "div.ans-strip",
+        { role: "group" },
+        h("p.ans-to"),
+        h("p.ans-yours"),
+        h("p.ans-goes"),
+        h(
+          "div.ans-actions",
+          null,
+          h("button.ghost.ans-reset", { type: "button" }),
+          h("span.spacer"),
+          h("button.primary.ans-send", { type: "button" })
+        )
+      ),
+      h("p.ans-result", { role: "status" }),
+      h("div.ans-result-actions")
+    );
+  }
+  function summary(need, d, own) {
+    const q = need.question;
+    if (own) {
+      const clean = cleanText(d.text);
+      return clean.ok ? clean.text : "";
+    }
+    return Object.keys(d.picks).map(Number).sort((a, b) => a - b).map((i) => {
+      const labels = [...d.picks[i] ?? []].sort((a, b) => a - b).map((r) => q.decisions[i]?.replies[r]?.label ?? "").join(", ");
+      return q.decisions.length > 1 ? `${q.decisions[i]?.question ?? ""} \u2192 ${labels}` : labels;
+    }).join("\n");
+  }
+  var noteText = (a, d) => {
+    if (!d.note) return "";
+    if (d.note === "rate") return fill(a.rate, { n: d.wait || 60 });
+    return a[d.note];
+  };
+  function syncAnswer(el, ctx, bot, need) {
+    const a = answerWords(ctx.locale);
+    const q = need.question;
+    const key = needKey(bot, need);
+    const mode = ctx.overview.answers;
+    const on = asks(ctx, need);
+    const d = ctx.answers.draftOf(key, q);
+    const full = fulls.get(el);
+    if (on !== full.isConnected) {
+      if (on) el.appendChild(full);
+      else full.remove();
+    }
+    const get = (sel) => (sel === ".ans-why" ? el : full).querySelector(sel);
+    const settled = need.answered && need.answered.eventId === q?.eventId ? need.answered : null;
+    if (settled && d.stage === "confirm") {
+      d.stage = "edit";
+      d.picks = {};
+    }
+    if (d.stage === "sent" || settled && d.stage === "edit") {
+      d.text = "";
+      d.picks = {};
+    }
+    const earlier = !!settled && d.stage === "edit";
+    const editing = !earlier && (d.stage === "sending" || !ctx.answers.busy(d));
+    const why = get(".ans-why");
+    const reason = mode.why === "demo" ? a.whyDemo : mode.why === "setting" ? a.whySetting : mode.why === "unsupported" ? a.whyUnsupported : a.whyReadOnly;
+    why.hidden = on || mode.mode !== "off" || !q;
+    setText(why, reason);
+    const text = mode.mode === "text" && !!q?.eventId;
+    const hasChoices = !!q?.decisions.length;
+    const showText = on && text && (d.own || !hasChoices) && editing;
+    const own = get(".ans-own");
+    own.hidden = !(on && text && hasChoices) || !editing;
+    own.disabled = d.stage === "sending";
+    setText(own, d.own ? a.backToChoices : a.ownWords);
+    own.onclick = () => q && ctx.answers.own(key, q, !d.own);
+    const box = get(".ans-text");
+    box.hidden = !showText;
+    const area = box.querySelector("textarea");
+    area.disabled = d.stage === "sending";
+    area.setAttribute("aria-invalid", String(d.note === "bad"));
+    setText(box.querySelector(".ans-label-text"), a.textLabel);
+    setText(box.querySelector(".ans-hint"), a.textHint);
+    setText(box.querySelector(".ans-count"), fill(a.count, { n: d.text.length, max: LIMITS.text }));
+    if (area.value !== d.text && (!showText || document.activeElement !== area)) area.value = d.text;
+    area.oninput = () => q && ctx.answers.type(key, q, area.value);
+    el.onkeydown = (event) => {
+      if (event.key === "Escape" && q && d.stage === "confirm") ctx.answers.reset(key, q);
+    };
+    const strip = get(".ans-strip");
+    const confirm = on && !settled && d.stage === "confirm" && ctx.answers.complete(d, q);
+    strip.hidden = !confirm && d.stage !== "sending";
+    if (strip.hidden) setText(get(".ans-yours"), "");
+    if (!strip.hidden) {
+      setText(get(".ans-to"), fill(a.to, { bot: recipient(bot), n: need.number, title: need.title }));
+      setText(get(".ans-yours"), `${a.yours} ${summary(need, d, ctx.answers.words(d, q))}`);
+      setText(get(".ans-goes"), fill(a.sendsTo, { bot: bot.name }));
+      const send = get(".ans-send");
+      const wait = Date.now() - d.since < GUARD_MS;
+      setText(send, d.stage === "sending" ? a.sending : d.note === "notSent" ? a.tryAgain : a.send);
+      send.disabled = wait || d.stage === "sending" || !ctx.online;
+      send.onclick = (event) => {
+        if (event.detail !== 1) return;
+        if (event.isTrusted) {
+          const stop = (e) => {
+            if (e.detail && Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY) < 8) e.stopImmediatePropagation();
+          };
+          document.addEventListener("click", stop, true);
+          setTimeout(() => document.removeEventListener("click", stop, true), GUARD_MS);
+        }
+        ctx.answers.send(key, bot, need);
+      };
+      const reset = get(".ans-reset");
+      setText(reset, a.reset);
+      reset.disabled = d.stage === "sending";
+      reset.onclick = () => q && ctx.answers.reset(key, q);
+    }
+    el.closest(".need")?.classList.toggle("frozen", !strip.hidden);
+    const result = get(".ans-result");
+    const acts = get(".ans-result-actions");
+    let line = "";
+    let buttons = [];
+    const open = h("button.ghost", { type: "button", onclick: () => ctx.act.openItem(bot, need.number) }, a.openInOrca);
+    const at = d.stage === "sent" ? d.sentAt ?? Date.now() : settled?.outcome === "sent" ? settled.at : null;
+    if (at === null && (d.stage === "unknown" || settled?.outcome === "unknown" && d.stage === "edit")) {
+      line = d.stage === "unknown" ? a.unknown : a.pending;
+      buttons = [open];
+      if (d.stage === "unknown")
+        buttons.push(
+          h("button.ghost", { type: "button", onclick: (e) => e.detail > 0 && ctx.answers.check(key, bot, need) }, a.check)
+        );
+    } else if (at !== null) {
+      line = Date.now() - at >= QUIET_AFTER_MS ? fill(a.quiet, { bot: bot.name }) : fill(d.stage === "sent" ? a.sent : a.answered, { t: clock(at, ctx.locale), bot: bot.name });
+      buttons = [open];
+    } else if (d.note && d.stage !== "sending") {
+      line = noteText(a, d);
+    } else if (on && !ctx.online && d.stage === "confirm") line = a.offline;
+    if (settled && d.stage === "edit" && (d.note === "busy" || d.note === "duplicate" || d.note === "notSent"))
+      line = a.refusedHere + " " + line;
+    const receipt = el.querySelector(".ans-receipt");
+    receipt.hidden = on || !line || !settled && d.stage !== "sent" && d.stage !== "unknown";
+    setText(receipt, receipt.hidden ? "" : line);
+    result.hidden = !line;
+    setText(result, line);
+    result.classList.toggle("bad", !!d.note && d.note !== "changed");
+    acts.hidden = buttons.length === 0;
+    if (acts.getAttribute("data-sig") !== buttons.map((b) => b.textContent).join("|") + ctx.locale) {
+      acts.setAttribute("data-sig", buttons.map((b) => b.textContent).join("|") + ctx.locale);
+      acts.replaceChildren(...buttons);
+    } else {
+      const mine = Array.from(acts.children);
+      buttons.forEach((b, i) => mine[i].onclick = b.onclick);
+    }
+  }
+
+  // ui/need-card.ts
+  var initial = (name) => (name.trim()[0] ?? "?").toUpperCase();
+  function tint(name) {
+    let hash = 0;
+    for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) % 360;
+    return String(hash);
+  }
+  function avatar(name) {
+    const el = h("span.avatar", { "aria-hidden": "true" }, initial(name));
+    el.style.setProperty("--hue", tint(name));
+    return el;
+  }
+  function headline(q, title) {
+    if (!q) return title;
+    if (q.gist) return plain(q.gist);
+    const lines = plain(q.text).split("\n").map((l) => l.trim()).filter(Boolean);
+    return lines.slice(0, 2).join(" ").slice(0, 240) || title;
+  }
+  function questionBox(ctx, bot, need) {
+    const live = answerable(ctx, need);
+    const key = needKey(bot, need);
+    const draft = ctx.answers.draftOf(key, need.question);
+    const locked = ctx.answers.busy(draft) || draft.own || !!(need.answered && need.answered.eventId === need.question?.eventId);
+    const { w } = ctx;
+    const q = need.question;
+    const box = h("div.q-box");
+    if (!q) {
+      box.appendChild(h("p.q-none", null, w.noOptions));
+      return box;
+    }
+    const head2 = headline(q, need.title);
+    box.appendChild(h("p.q-head", null, head2));
+    const full = plain(q.text).trim();
+    if (full && full !== head2)
+      box.appendChild(h("details.q-full", null, h("summary", null, w.fullText), h("pre.q-text", null, full)));
+    q.decisions.forEach((d, di) => {
+      box.appendChild(
+        h(
+          "div.q-decision",
+          null,
+          h("p.d-question", null, h("strong", null, d.question), live ? ` \xB7 ${d.multi ? w.chooseMany : w.chooseOne}` : ""),
+          h(
+            "ul.options",
+            { role: live ? "radiogroup" : "list" },
+            d.replies.map((r, ri) => {
+              const picked = draft.picks[di]?.includes(ri) === true;
+              const body = [
+                h(
+                  "span.opt-body",
+                  null,
+                  h("span.opt-label", null, r.label),
+                  r.detail ? h("span.opt-detail", null, r.detail) : null
+                ),
+                r.recommended ? h("span.opt-rec", null, icon("star"), w.recommended) : null
+              ];
+              return h(
+                "li.option" + (r.recommended ? ".recommended" : "") + (picked ? ".picked" : ""),
+                null,
+                live ? h(
+                  "button.opt-pick",
+                  {
+                    type: "button",
+                    role: d.multi ? "checkbox" : "radio",
+                    "aria-checked": String(picked),
+                    disabled: locked,
+                    onclick: (e) => e.detail > 0 && ctx.answers.pick(key, need.question, di, ri)
+                  },
+                  ...body
+                ) : body
+              );
+            })
+          )
+        )
+      );
+    });
+    if (!q.decisions.length) box.appendChild(h("p.q-none", null, asks(ctx, need) ? w.noOptionsWords : w.noOptions));
+    else if (!live) box.appendChild(h("p.q-readonly", null, w.readOnlyNote));
+    if (q.images) {
+      box.appendChild(
+        h(
+          "p.q-images",
+          null,
+          fill(w.imagesAttached, { n: q.images }) + " ",
+          h("button.link", { type: "button", onclick: () => ctx.act.openItem(bot, need.number) }, w.open)
+        )
+      );
+    }
+    return box;
+  }
+  function makeNeed(ctx, bot, need) {
+    const { w } = ctx;
+    return h(
+      "article.need",
+      { tabindex: -1, "aria-label": need.title },
+      h(
+        "header.need-top",
+        null,
+        avatar(bot.name),
+        h("strong.need-bot", null, recipient(bot)),
+        h("span.need-num", null, `#${need.number}`),
+        h("span.need-chat"),
+        h("span.need-wait")
+      ),
+      h("h3.need-title", null, need.title),
+      h("p.need-gist"),
+      h("div.need-body"),
+      makeAnswer(),
+      h(
+        "footer.need-foot",
+        null,
+        h("button.need-toggle", { type: "button", "aria-expanded": "false" }, h("span.nt-label"), icon("down")),
+        h(
+          "button.answer.primary",
+          { type: "button", onclick: () => ctx.act.openItem(bot, need.number) },
+          w.answer,
+          icon("external")
+        )
+      )
+    );
+  }
+  function updateNeed(el, ctx, bot, need) {
+    const { w, locale, now } = ctx;
+    const chat = el.querySelector(".need-chat");
+    const kind = need.chat?.kind === "home" ? "home" : "chat";
+    const chatSig = need.chat ? `${kind}:${need.chat.title}` : "";
+    if (chat.getAttribute("data-sig") !== chatSig) {
+      chat.setAttribute("data-sig", chatSig);
+      chat.replaceChildren(...need.chat ? [icon(kind), need.chat.kind === "home" ? w.home : need.chat.title] : []);
+    }
+    setText(el.querySelector(".need-bot"), recipient(bot));
+    setText(el.querySelector(".need-wait"), fill(w.waitsFor, { t: age(need.since, now, locale) }));
+    setText(el.querySelector(".need-title"), need.title);
+    setText(el.querySelector(".need-gist"), headline(need.question, need.title));
+    const body = el.querySelector(".need-body");
+    const draft = ctx.answers.draftOf(needKey(bot, need), need.question);
+    if (ctx.overview.answers.mode !== "text" && draft.own && !ctx.answers.busy(draft)) {
+      draft.own = false;
+      draft.stage = "edit";
+      draft.picks = {};
+    }
+    const sig = JSON.stringify([need.question, w.fullText, w.readOnlyNote, answerable(ctx, need), draft.picks, draft.own, ctx.answers.busy(draft), need.answered ?? null]);
+    if (body.dataset.sig !== sig) {
+      body.dataset.sig = sig;
+      body.replaceChildren(questionBox(ctx, bot, need));
+    }
+    const open = ctx.open.has(needKey(bot, need));
+    el.classList.toggle("open", open);
+    const toggle = el.querySelector(".need-toggle");
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.onclick = () => ctx.act.toggleNeed(needKey(bot, need));
+    setText(toggle.querySelector(".nt-label"), w.answerShort);
+    syncAnswer(el.querySelector(".need-answer"), ctx, bot, need);
+  }
+
+  // ui/agents-view.ts
+  var FILTERS = ["needs", "working", "waiting", "failed", "idle"];
+  var answered = (n) => n.answered && n.answered.eventId === n.question?.eventId ? 1 : 0;
+  function createAgentsView() {
+    const chips2 = h("nav.chips");
+    const blocks = h("div.blocks");
+    const cards = h("div.cards");
+    const orcaOnly = h("div.orca-only-list");
+    const colAgents = h("section.col-agents");
+    const colNeeds = h("section.col-needs");
+    const agentsHead = h(
+      "header.ap-head",
+      null,
+      h("span.cdot.cdot-run"),
+      h("strong.ap-title"),
+      h("span.count.agents-count"),
+      h("span.spacer"),
+      h("span.ap-note")
+    );
+    const needsHead = h(
+      "header.ap-head",
+      null,
+      h("span.cdot.cdot-needs"),
+      h("strong.ap-title"),
+      h("span.count.needs-count"),
+      h("span.spacer"),
+      h("span.ap-note")
+    );
+    const others = h("p.others");
+    const answersOn = h(
+      "div.answers-on",
+      { role: "status" },
+      h("span.ao-text"),
+      h("button.ghost.ao-block", { type: "button" })
+    );
+    const empty = h("p.empty-needs", { role: "status" });
+    const orcaTitle = h("h4.only-orca");
+    colAgents.append(agentsHead, blocks, others);
+    colNeeds.append(needsHead, cards, orcaTitle, orcaOnly);
+    const el = h("div.agents-page", null, answersOn, chips2, empty, h("div.cols", null, colAgents, colNeeds));
+    const chipEls = /* @__PURE__ */ new Map();
+    const blockCache = /* @__PURE__ */ new Map();
+    const cardCache = /* @__PURE__ */ new Map();
+    const orcaCache = /* @__PURE__ */ new Map();
+    function update(ctx) {
+      const { overview: o, w, filter } = ctx;
+      const bots = o.bots;
+      const all = bots.flatMap((b) => b.agents.map((row) => ({ bot: b, row })));
+      const needs = bots.flatMap((bot) => bot.needs.map((need) => ({ bot, need }))).sort((a, b) => answered(a.need) - answered(b.need) || a.need.since - b.need.since);
+      const mode = o.answers;
+      const ans = answerWords(ctx.locale);
+      answersOn.hidden = mode.mode === "off";
+      setText(
+        answersOn.querySelector(".ao-text"),
+        mode.until ? fill(ans.onUntil, { t: clock(mode.until, ctx.locale) }) : ans.on
+      );
+      const block = answersOn.querySelector(".ao-block");
+      block.hidden = !ctx.act.blockAnswers || !mode.until;
+      setText(block, ans.block);
+      block.title = ans.blockHint;
+      block.onclick = () => ctx.act.blockAnswers?.();
+      const orca2 = all.filter((x) => inOrcaOnly(x.row));
+      const counts = { all: all.length, needs: needsCount(o) };
+      chips2.setAttribute("aria-label", w.filterLabel);
+      for (const f of FILTERS.slice(1)) counts[f] = all.filter((x) => counterOf(x.row.state) === f).length;
+      const labels = {
+        all: w.fAll,
+        needs: w.fNeeds,
+        working: w.fWorking,
+        waiting: w.fWaiting,
+        failed: w.fFailed,
+        idle: w.fIdle
+      };
+      for (const f of ["all", ...FILTERS]) {
+        let chip = chipEls.get(f);
+        if (!chip) {
+          chip = h(
+            "button.chip.f-" + f,
+            { type: "button", onclick: () => ctx.act.setFilter(f) },
+            h("span.chip-title"),
+            h("span.chip-count")
+          );
+          chipEls.set(f, chip);
+          chips2.appendChild(chip);
+        }
+        chip.setAttribute("aria-pressed", String(filter === f));
+        setText(chip.firstElementChild, labels[f]);
+        setText(chip.lastElementChild, f === "all" ? "" : String(counts[f] ?? 0));
+        chip.lastElementChild.hidden = f === "all";
+      }
+      const shows = (row) => filter === "all" || counterOf(row.state) === filter;
+      setText(agentsHead.querySelector(".ap-title"), w.vAgents);
+      setText(agentsHead.querySelector(".agents-count"), String(all.length));
+      setText(agentsHead.querySelector(".ap-note"), fill(w.botsLine, { n: bots.length }));
+      const visible = bots.filter((b) => filter === "all" || !b.ok || b.agents.some(shows));
+      const blockSpec = {
+        key: (b) => b.id,
+        make: (b) => makeBlock(ctx, b),
+        update: (node, b) => updateBlock(node, ctx, b, shows)
+      };
+      reconcile(blocks, visible, blockSpec, blockCache);
+      setText(others, o.others ? fill(w.othersLine, { n: o.others }) : "");
+      others.hidden = !o.others;
+      const showNeeds = filter === "all" || filter === "needs";
+      const cardSpec = {
+        key: (e) => needKey(e.bot, e.need),
+        make: (e) => makeNeed(ctx, e.bot, e.need),
+        update: (node, e) => updateNeed(node, ctx, e.bot, e.need)
+      };
+      reconcile(cards, showNeeds ? needs : [], cardSpec, cardCache);
+      setText(needsHead.querySelector(".ap-title"), w.needsYouHead);
+      const headCount = needsHead.querySelector(".needs-count");
+      headCount.hidden = !showNeeds;
+      setText(headCount, String(needsCount(o)));
+      setText(needsHead.querySelector(".ap-note"), w.oldestFirst);
+      const working = all.filter((x) => counterOf(x.row.state) === "working").length;
+      empty.hidden = !!incomplete(o) || !(showNeeds && !needs.length && !orca2.length);
+      setText(empty, fill(w.nothingWaits, { n: working }));
+      const orcaSpec = {
+        key: (x) => `${x.bot.id}:${x.row.key}`,
+        make: (x) => makeOrcaRow(ctx, x),
+        update: (node, x) => updateOrcaRow(node, ctx, x)
+      };
+      reconcile(orcaOnly, showNeeds ? orca2 : [], orcaSpec, orcaCache);
+      setText(orcaTitle, w.answeredInOrca);
+      orcaTitle.hidden = orcaOnly.childElementCount === 0;
+      el.classList.toggle("no-needs", !needs.length && !orca2.length);
+    }
+    return { el, update, focusNeed: (key) => cardCache.get(key) };
+  }
+  function makeBlock(ctx, bot) {
+    return h(
+      "section.agent-bot",
+      null,
+      h(
+        "header.ab-head",
+        null,
+        avatar(bot.name),
+        h("strong.ab-name"),
+        h("span.tag.ab-agent"),
+        h("span.tag.ab-paused"),
+        h("span.ab-counts"),
+        h("span.spacer"),
+        h("button.ghost.ab-board", { type: "button" })
+      ),
+      h("div.ab-error", { role: "status" }),
+      h("p.ab-live", { hidden: true }),
+      h("div.rows"),
+      h("p.earlier"),
+      h("p.more"),
+      h("p.cut", { hidden: true })
+    );
+  }
+  var rowCaches = /* @__PURE__ */ new WeakMap();
+  function updateBlock(node, ctx, bot, shows) {
+    const { w, locale } = ctx;
+    setText(node.querySelector(".ab-name"), bot.host ? `${bot.name} \xB7 ${bot.host}` : bot.name);
+    const tag = node.querySelector(".ab-agent");
+    tag.hidden = !bot.agent;
+    setText(tag, bot.agent ?? "");
+    const paused = node.querySelector(".ab-paused");
+    paused.hidden = !bot.paused;
+    setText(paused, w.paused);
+    const parts = [
+      bot.counts.needs_you ? fill(w.needs2, { n: bot.counts.needs_you }) : "",
+      bot.counts.in_progress ? fill(w.inWork, { n: bot.counts.in_progress }) : "",
+      bot.counts.waiting ? fill(w.waits2, { n: bot.counts.waiting }) : "",
+      bot.counts.planned ? fill(w.planned2, { n: bot.counts.planned }) : ""
+    ].filter(Boolean);
+    const counts = node.querySelector(".ab-counts");
+    setText(counts, parts.join(" \xB7 "));
+    counts.classList.toggle("has-needs", bot.counts.needs_you > 0);
+    const board = node.querySelector(".ab-board");
+    board.hidden = !ctx.act.showBoard;
+    setText(board, w.vBoard);
+    board.onclick = () => ctx.act.showBoard?.(bot);
+    const error = node.querySelector(".ab-error");
+    error.hidden = bot.ok;
+    if (!bot.ok) {
+      const since = bot.lastOkAt ? clock(bot.lastOkAt, locale) : "";
+      const text = bot.lastOkAt ? bot.host ? fill(w.noDataFrom, { c: bot.host, t: since }) : fill(w.noDataSince, { t: since }) : w.orcaSilent;
+      if (error.getAttribute("data-sig") !== text) {
+        error.setAttribute("data-sig", text);
+        error.replaceChildren(
+          h("span", null, text),
+          h("button.ghost", { type: "button", onclick: () => ctx.act.retry() }, w.retry)
+        );
+      }
+    }
+    const liveEl = node.querySelector(".ab-live");
+    const down = extrasOf(bot).live;
+    liveEl.hidden = !down;
+    setText(
+      liveEl,
+      down ? down.lastOkAt ? fill(w.liveDown, { t: clock(down.lastOkAt, locale) }) : fill(w.liveDown, { t: "\u2014" }) : ""
+    );
+    let cache = rowCaches.get(node);
+    if (!cache) rowCaches.set(node, cache = /* @__PURE__ */ new Map());
+    const spec = {
+      key: (r) => r.key,
+      make: () => makeRow(),
+      update: (row, r) => updateRow(row, ctx, bot, r)
+    };
+    reconcile(node.querySelector(".rows"), bot.agents.filter(shows), spec, cache);
+    const earlier = node.querySelector(".earlier");
+    earlier.hidden = !bot.earlier || ctx.filter !== "all";
+    const failedEarlier = extrasOf(bot).earlierFailed ?? 0;
+    setText(
+      earlier,
+      failedEarlier > 0 ? fill(w.earlierFailed, { n: bot.earlier, f: failedEarlier }) : fill(w.earlier, { n: bot.earlier })
+    );
+    const more = node.querySelector(".more");
+    more.hidden = !bot.more || ctx.filter !== "all";
+    setText(more, fill(w.moreRows, { n: bot.more }));
+    const cut = node.querySelector(".cut");
+    cut.hidden = !extrasOf(bot).cut;
+    setText(cut, extrasOf(bot).cut ? w.cutShort : "");
+  }
+  function makeOrcaRow(ctx, x) {
+    return h(
+      "div.orca-row",
+      null,
+      icon("lock", "g-needs"),
+      avatar(x.bot.name),
+      h("div.orca-text", null, h("div.orca-l1"), h("div.orca-l2")),
+      h("button.ghost.orca-open", { type: "button" }, ctx.w.open, icon("external"))
+    );
+  }
+  function updateOrcaRow(node, ctx, x) {
+    const { w, now, locale } = ctx;
+    setText(
+      node.querySelector(".orca-l1"),
+      `${x.bot.name} \xB7 ${x.row.kind === "home" ? w.home : x.row.title} \xB7 ${stateWord(w, { ...x.row, state: "needs_orca" }, now, locale)} ${stateTime(x.row, now, locale)}`
+    );
+    setText(node.querySelector(".orca-l2"), x.row.tool ? `${x.row.tool.name} ${x.row.tool.input}` : "");
+    node.querySelector(".orca-open").onclick = () => ctx.act.openItem(x.bot, x.row.item?.number);
+  }
+
+  // ui/live.ts
+  var IDLE_MS = 2 * 6e4;
+  var IDLE_SECONDS = 15;
+  var GIVE_UP_SECONDS = 60;
+  var HUNG_MS = 2e4;
+  function startLive(once, seconds, report, active = () => true) {
+    let touched = Date.now();
+    let failures = 0;
+    let timer;
+    let running = false;
+    let startedAt = 0;
+    let epoch = 0;
+    const touch = () => touched = Date.now();
+    const touches = ["pointerdown", "keydown", "touchstart", "focusin", "wheel"];
+    for (const name of touches) document.addEventListener(name, touch, { passive: true });
+    let stopped = false;
+    const delay = () => {
+      const base = Date.now() - touched > IDLE_MS ? Math.max(IDLE_SECONDS, seconds()) : seconds();
+      return Math.min(GIVE_UP_SECONDS, base * 2 ** Math.min(failures, 5));
+    };
+    const schedule = () => {
+      clearTimeout(timer);
+      if (stopped || document.hidden || !active()) return;
+      const next = delay();
+      report({ ok: failures === 0, next });
+      timer = setTimeout(() => void run(), next * 1e3);
+    };
+    async function run() {
+      if (stopped || document.hidden || !active()) return;
+      if (running && Date.now() - startedAt < HUNG_MS) return;
+      const mine = ++epoch;
+      running = true;
+      startedAt = Date.now();
+      try {
+        await once();
+        if (mine === epoch) failures = 0;
+      } catch {
+        if (mine === epoch) failures++;
+      } finally {
+        if (mine === epoch) {
+          running = false;
+          schedule();
+        }
+      }
+    }
+    const visibility = () => {
+      if (document.hidden) clearTimeout(timer);
+      else void run();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    return {
+      now: () => void run(),
+      delay,
+      schedule,
+      stop: () => {
+        stopped = true;
+        clearTimeout(timer);
+        document.removeEventListener("visibilitychange", visibility);
+        for (const name of touches) document.removeEventListener(name, touch);
+      }
+    };
+  }
+
+  // ui/demo-change.ts
+  var retired = new AbortController();
+  function hideLive(locale) {
+    if (retired.signal.aborted) return;
+    retired.abort();
+    document.title = "Kanban for Bot";
+    document.body.replaceChildren(h("div.message", { role: "status" }, words(locale).demoChanged));
+  }
+
+  // ui/agents-page.ts
+  var DEFAULT_SECONDS = 5;
+  var BOARD_SECONDS = 15;
+  var kindOf = (error) => error?.kind;
+  function agentsPage(o) {
+    const view = createAgentsView();
+    o.shell.agentsHost.appendChild(view.el);
+    let overview = null;
+    let filter = "all";
+    const open = /* @__PURE__ */ new Set();
+    let okAt = 0;
+    let failedAt = 0;
+    let nextAt = 0;
+    let fatal = false;
+    let blocked = false;
+    const w = () => words(o.locale());
+    const answers = createAnswers({
+      // The tab calls the worker; the web page calls the door. Both give back the same reply.
+      request: (input) => orca.plugin.request("answer.send", input),
+      now: Date.now,
+      changed: () => draw(),
+      online: () => !failedAt
+    });
+    const act = {
+      openItem: (bot, number) => {
+        void Promise.resolve(
+          orca.plugin.request("board.open", {
+            botId: bot.id,
+            bot: bot.name,
+            kind: number === void 0 ? "home" : "item",
+            ...number === void 0 ? {} : { number },
+            ...o.demo ? { demo: true } : {}
+          })
+        ).then(o.tell, (e) => o.tell(String(e instanceof Error ? e.message : e)));
+      },
+      showNeed: (bot, number) => {
+        const need = bot.needs.find((n) => n.number === number);
+        if (!need) return;
+        const key = needKey(bot, need);
+        open.clear();
+        open.add(key);
+        draw();
+        const card2 = view.focusNeed(key);
+        card2?.scrollIntoView({ block: "nearest" });
+        card2?.focus({ preventScroll: true });
+      },
+      setFilter: (f) => {
+        filter = f;
+        draw();
+      },
+      toggleNeed: (key) => {
+        if (open.has(key)) open.delete(key);
+        else {
+          open.clear();
+          open.add(key);
+        }
+        draw();
+      },
+      toggleEarlier: () => void 0,
+      ...o.showBoard ? { showBoard: o.showBoard } : {},
+      retry: () => live.now(),
+      blockAnswers: () => {
+        void Promise.resolve(orca.plugin.request("answer.block", {})).then(
+          () => {
+            blocked = true;
+            if (overview) overview.answers = { mode: "off", why: "read_only" };
+            draw();
+            live.now();
+          },
+          (error) => {
+            o.tell(String(error));
+            live.now();
+          }
+        );
+      }
+    };
+    function draw() {
+      if (!overview) return;
+      const ctx = {
+        overview,
+        w: w(),
+        locale: o.locale(),
+        now: Date.now(),
+        filter,
+        open,
+        act,
+        answers,
+        online: !failedAt
+      };
+      view.update(ctx);
+      o.shell.setNeeds(needsCount(overview));
+    }
+    async function fetchOverview() {
+      const reply = await orca.plugin.request(
+        "overview.get",
+        { since: overview?.rev ?? null, ...o.demo ? { demo: true } : {} },
+        { timeoutMs: 12e4 }
+      );
+      if ("overview" in reply) return reply.overview;
+      const parts = [];
+      for (let index = 0; index < reply.chunks; index++)
+        parts.push((await orca.plugin.request("board.chunk", { rev: reply.rev, index })).data);
+      return JSON.parse(parts.join(""));
+    }
+    async function once() {
+      try {
+        const next = await fetchOverview();
+        if (retired.signal.aborted) return;
+        if (!o.demo && next.answers?.mode === "off" && next.answers.why === "demo") return hideLive(o.locale());
+        overview = next.unchanged && overview ? {
+          ...overview,
+          at: next.at,
+          answers: next.answers,
+          version: next.version,
+          ...next.poll === void 0 ? {} : { poll: next.poll },
+          ...next.dataAt === void 0 ? {} : { dataAt: next.dataAt }
+        } : next;
+        if (blocked) overview.answers = { mode: "off", why: "read_only" };
+        okAt = Date.now();
+        failedAt = 0;
+        fatal = false;
+        if (incomplete(overview)) o.shell.setBanner(w().partial, () => live.now());
+        else o.shell.setBanner(null);
+        draw();
+        o.changed?.(overview);
+      } catch (error) {
+        failedAt ||= Date.now();
+        const kind = kindOf(error);
+        const t = clock(okAt || failedAt, o.locale());
+        if (kind === "key") {
+          fatal = true;
+          live.stop();
+          o.shell.setBanner(w().noKeyPage);
+          paint();
+        } else if (kind === "older") o.shell.setBanner(String(error.message), () => live.now());
+        else if (kind === "orca") o.shell.setBanner(w().orcaSilent, () => live.now());
+        else if (kind === "server" || !overview) {
+          const text = kind === "server" ? fill(w().serverSilent, { t }) : String(error?.message ?? error);
+          o.shell.setBanner(text, () => live.now());
+        } else o.shell.setBanner(String(error?.message ?? error), () => live.now());
+        throw error;
+      }
+    }
+    const live = startLive(
+      async () => {
+        if (!fatal) await once();
+      },
+      () => {
+        const seconds = Math.min(60, Math.max(2, overview?.poll ?? DEFAULT_SECONDS));
+        return o.onBoard?.() ? Math.max(BOARD_SECONDS, seconds) : seconds;
+      },
+      (state) => {
+        nextAt = Date.now() + state.next * 1e3;
+        paint();
+      }
+    );
+    function paint() {
+      if (!okAt && !failedAt) return;
+      const ago2 = Math.round((Date.now() - okAt) / 1e3);
+      if (fatal) o.shell.setLive(w().keyLive, false);
+      else if (failedAt) {
+        const left = Math.max(1, Math.ceil((nextAt - Date.now()) / 1e3));
+        o.shell.setLive(fill(w().offlineRetry, { n: left }), false);
+      } else if (ago2 > Math.max(20, 3 * (overview?.poll ?? DEFAULT_SECONDS))) {
+        o.shell.setLive(fill(w().staleLive, { n: ago2 }), false);
+      } else if (overview && quiet(overview, Date.now())) {
+        const q = quiet(overview, Date.now());
+        o.shell.setLive(
+          fill(w().noDataFrom, { c: q.computers.join(", ") || w().thisComputer, t: clock(q.since, o.locale()) }),
+          false
+        );
+      } else if (overview && incomplete(overview)) o.shell.setLive(w().partial, false);
+      else o.shell.setLive(fill(w().live, { n: ago2 }), true);
+    }
+    const clockTimer = setInterval(() => {
+      paint();
+      if (!document.hidden && overview) draw();
+    }, 1e3);
+    return {
+      start: () => live.now(),
+      refresh: () => live.now(),
+      latest: () => overview,
+      stop: () => {
+        live.stop();
+        clearInterval(clockTimer);
+        answers.clear();
+        open.clear();
+        overview = null;
+      }
+    };
+  }
+
   // ui/card.ts
   function workerKind(w) {
     if (w.neverStarted) return "failed";
@@ -1344,7 +3629,7 @@ z-index: 30;
       list.length > limit ? h("div.blocker.more", null, `+${list.length - limit}`) : null
     );
   }
-  function questionBox(task, ctx, full = false) {
+  function questionBox2(task, ctx, full = false) {
     const q = task.question;
     if (task.status !== "needs_you") return null;
     const decisions = q?.decisions ?? [];
@@ -1485,7 +3770,7 @@ z-index: 30;
       h("div.card-title", null, task.title),
       extra.length ? h("div.blocked-tag", null, icon("block"), ctx.w.blocked) : null,
       blockerList(extra, ctx),
-      questionBox(task, ctx),
+      questionBox2(task, ctx),
       h(
         "div.card-foot",
         null,
@@ -1494,6 +3779,30 @@ z-index: 30;
         task.status === "canceled" ? h("span.closed-tag.canceled", null, ctx.w.canceled) : null
       ),
       open ? subIssues(task, ctx) : null
+    );
+  }
+
+  // ui/agent-now.ts
+  function agentNow(taskNumber, ctx) {
+    const rows = (ctx.agentsOf?.agents ?? []).filter((a) => a.item?.number === taskNumber).slice(0, 4);
+    if (!rows.length) return null;
+    const { w, now, locale } = ctx;
+    return h(
+      "section.d-section",
+      null,
+      h("h3", null, w.agentNow),
+      rows.map(
+        (a) => h(
+          "div.agent-now",
+          null,
+          h("p.d-strong", null, `${a.kind === "home" ? w.home : a.title} \xB7 ${stateWord(w, a, now, locale)}`),
+          a.updatedAt ? h("p.muted", null, fill(w.lastNews, { t: fill(w.ago, { t: age(a.updatedAt, now, locale) }) })) : null,
+          a.asked ? h("p", null, askedLine(a, w)) : null,
+          a.said ? h("p", null, `${w.said} ${a.said}`) : null,
+          a.tool ? h("p", null, h("code.tool", null, a.tool.name), " ", h("span.tool-input", null, a.tool.input)) : null,
+          a.children ? h("p.muted", null, `+${a.children}`) : null
+        )
+      )
     );
   }
 
@@ -1535,7 +3844,8 @@ z-index: 30;
         )
       ),
       list.length ? section(ctx.w.blocked, blockerList(list, ctx, 20)) : null,
-      task.status === "needs_you" ? section(ctx.w.question, questionBox(task, ctx, true)) : null,
+      task.status === "needs_you" ? section(ctx.w.question, questionBox2(task, ctx, true)) : null,
+      agentNow(task.number, ctx),
       para(task.description),
       task.doneMeans ? section(ctx.w.doneMeans, para(task.doneMeans)) : null,
       task.closeNote ? section(statusWord(ctx.w, task.status), para(task.closeNote)) : null,
@@ -1767,20 +4077,92 @@ z-index: 30;
           )
         )
       ),
+      ctx.state.selected ? h("div.scrim", { onclick: ctx.act.close }) : null,
       drawer(ctx)
     );
+  }
+
+  // ui/shell.ts
+  function createShell(root2, w, on) {
+    const float = h("button.ghost.float-btn", { type: "button", hidden: true });
+    const agentsTab = h(
+      "button.vtab",
+      { type: "button", role: "tab", onclick: () => on.view("agents") },
+      h("span.vtab-name"),
+      h("span.vtab-count")
+    );
+    const boardTab = h(
+      "button.vtab",
+      { type: "button", role: "tab", onclick: () => on.view("board") },
+      h("span.vtab-name")
+    );
+    const live = h("span.live", null, h("span.cdot"), h("span.live-text"));
+    const refresh = h(
+      "button.icon-btn",
+      { type: "button", "aria-label": w().refresh, title: w().refresh, onclick: on.refresh },
+      icon("refresh")
+    );
+    const banner = h("div.banner", { role: "alert", hidden: true });
+    const bar = h(
+      "header.viewbar",
+      null,
+      h("div.vtabs", { role: "tablist" }, agentsTab, boardTab),
+      h("span.spacer"),
+      live,
+      float,
+      refresh
+    );
+    const agentsHost = h("div.view-agents");
+    const boardHost = h("div.view-board");
+    root2.replaceChildren(bar, banner, agentsHost, boardHost);
+    return {
+      agentsHost,
+      boardHost,
+      setView(view) {
+        agentsHost.hidden = view !== "agents";
+        boardHost.hidden = view !== "board";
+        root2.classList.toggle("on-agents", view === "agents");
+        agentsTab.setAttribute("aria-selected", String(view === "agents"));
+        boardTab.setAttribute("aria-selected", String(view === "board"));
+        setText(agentsTab.querySelector(".vtab-name"), w().vAgents);
+        setText(boardTab.querySelector(".vtab-name"), w().vBoard);
+      },
+      /** The "Floating window" button: shown only where it can work; `null` hides it. */
+      setFloat(click) {
+        float.hidden = click === null;
+        float.onclick = click;
+        float.textContent = w().floatButton;
+        float.title = w().floatTitle;
+      },
+      setNeeds(count) {
+        const el = agentsTab.querySelector(".vtab-count");
+        el.hidden = count === 0;
+        setText(el, String(count));
+      },
+      setLive(text, ok) {
+        live.classList.toggle("bad", !ok);
+        setText(live.querySelector(".live-text"), text);
+      },
+      /** What went wrong, with the last picture still on screen; `null` clears it. */
+      setBanner(text, retry) {
+        banner.hidden = text === null;
+        banner.replaceChildren(
+          ...text === null ? [] : retry ? [h("span", null, text), h("button.ghost", { type: "button", onclick: retry }, w().retry)] : [h("span", null, text)]
+        );
+      }
+    };
   }
 
   // ui/main.ts
   var web = globalThis;
   var root = document.getElementById("app") ?? document.body.appendChild(h("div", { id: "app" }));
   var currentLocale = () => typeof orca !== "undefined" && orca.locale || navigator.language || "en";
-  function message(text) {
-    root.replaceChildren(h("div.message", { role: "status" }, h("p", null, text)));
+  function message(text, into = root) {
+    into.replaceChildren(h("div.message", { role: "status" }, h("p", null, text)));
   }
-  function failure(text, retry) {
+  function failure(text, retry, into = root) {
     const w = words(currentLocale());
-    root.replaceChildren(
+    into.replaceChildren(
       h(
         "div.message.failure",
         { role: "alert" },
@@ -1791,7 +4173,12 @@ z-index: 30;
       )
     );
   }
+  function noKey(into = root) {
+    into.replaceChildren(h("div.message.failure", { role: "alert" }, h("p", null, words(currentLocale()).noKeyPage)));
+  }
   async function readFile() {
+    if (!web.kfbPicker && (await orca.plugin.request("board.mode", {}))?.demo)
+      return { bot: DEMO_BOT.name, botId: DEMO_BOT.id, demo: true };
     const api = orca.document;
     if (!api) throw Error("This view needs a board file.");
     const doc = await api.get();
@@ -1804,7 +4191,10 @@ z-index: 30;
   async function fetchBoard(file, range, fresh) {
     const target = targetOf(file);
     const reply = await orca.plugin.request("board.get", { ...target, range, fresh }, { timeoutMs: 12e4 });
-    if ("snapshot" in reply) return reply;
+    if ("snapshot" in reply) {
+      if (reply.demo && !file.demo) hideLive(currentLocale());
+      return reply;
+    }
     const parts = [];
     for (let index = 0; index < reply.chunks; index++)
       parts.push((await orca.plugin.request("board.chunk", { rev: reply.rev, index })).data);
@@ -1833,23 +4223,71 @@ z-index: 30;
     try {
       file = await readFile();
     } catch (error) {
+      if (error?.kind === "key") return noKey();
       const retry = web.kfbPicker ? () => location.reload() : void 0;
       return failure(String(error instanceof Error ? error.message : error), retry);
     }
-    const stateKey = "view:" + file.botId;
+    if (retired.signal.aborted) return;
+    let stateKey = "view:" + file.botId;
     const state = file.demo && file.view ? viewOf(file.view, true) : await loadState(stateKey);
     let snapshot = null;
     let rev = "";
     let loading = null;
+    let loadingFor = "";
+    let drawn = "";
+    let view = web.kfbPicker ? "agents" : "board";
+    async function checkMode() {
+      if (file.demo || retired.signal.aborted) return;
+      const mode = await orca.plugin.request("board.mode", {}).catch(() => null);
+      if (mode?.demo) hideLive(currentLocale());
+    }
+    const shell = createShell(root, () => words(currentLocale()), {
+      view: (v) => void setView(v),
+      refresh: () => {
+        void checkMode();
+        if (view === "board") act.refresh();
+        agents.refresh();
+      }
+    });
+    const savedView = await Promise.resolve(orca.storage.get("view-mode")).catch(() => null);
+    if (savedView === "agents" || savedView === "board") view = savedView;
+    async function setView(next) {
+      view = next;
+      shell.setView(view);
+      void Promise.resolve(orca.storage.set("view-mode", view)).catch(() => void 0);
+      if (view === "agents") agents.start();
+      else {
+        render();
+        void load(false);
+      }
+    }
     const save = () => {
       const { filter, range, expanded } = state;
       void Promise.resolve(orca.storage.set(stateKey, { filter, range, expanded })).catch(() => void 0);
     };
     const tell = (text) => {
+      if (retired.signal.aborted) return;
       const toast = h("div.toast", { role: "status" }, text);
       document.body.appendChild(toast);
       setTimeout(() => toast.remove(), 3500);
     };
+    void Promise.resolve(orca.plugin.request("float.state", {})).then(
+      (state2) => {
+        if (state2?.mac && !runsInWindow() && !file.demo)
+          shell.setFloat(
+            () => {
+              if (view === "board" && (!snapshot || snapshot.bot.id !== file.botId))
+                return tell(words(currentLocale()).missingBot);
+              const selected = view === "board" && snapshot ? { botId: snapshot.bot.id, hostKey: snapshot.bot.hostKey } : {};
+              void Promise.resolve(orca.plugin.request("float.open", selected)).then(
+                (reply) => tell(reply.text),
+                (error) => tell(String(error instanceof Error ? error.message : error))
+              );
+            }
+          );
+      },
+      () => void 0
+    );
     const act = {
       select: (number, worker) => {
         state.selected = { number, ...worker ? { worker } : {} };
@@ -1884,58 +4322,146 @@ z-index: 30;
         void orca.plugin.request("board.refresh", targetOf(file)).then(() => load(true)).catch((e) => tell(String(e)));
       }
     };
+    let selection = 0;
+    const agents = agentsPage({
+      shell,
+      locale: currentLocale,
+      demo: !!file.demo,
+      onBoard: () => view === "board",
+      tell,
+      changed: () => render(),
+      ...web.kfbSelectBot ? {
+        showBoard: (bot) => {
+          const attempt = ++selection;
+          web.kfbSelectBot?.(bot.id);
+          void readFile().then(
+            async (next) => {
+              const key = "view:" + next.botId;
+              const nextState = next.demo && next.view ? viewOf(next.view, true) : await loadState(key);
+              if (attempt !== selection) return;
+              file = next;
+              stateKey = key;
+              Object.assign(state, nextState);
+              snapshot = null;
+              rev = "";
+              drawn = "";
+              message(words(currentLocale()).loading, shell.boardHost);
+              void load(true);
+              void setView("board");
+            },
+            (e) => attempt === selection && tell(String(e))
+          );
+        }
+      } : {}
+    });
     function render() {
-      if (!snapshot) return;
+      if (retired.signal.aborted || !snapshot || view !== "board") return;
+      const locale = currentLocale();
+      const now = Date.now();
+      const here = agents.latest()?.bots.find((b) => b.id === snapshot.bot.id);
+      const sig = JSON.stringify([
+        rev,
+        state,
+        here,
+        Math.floor(now / 6e4),
+        Math.floor(snapshot.fetchedAt / 6e4),
+        locale
+      ]);
+      if (sig === drawn && shell.boardHost.querySelector(".board")) return;
+      drawn = sig;
       const scroll = Array.from(root.querySelectorAll(".col-body"), (el) => el.scrollTop);
       const boardScroll = root.querySelector(".board")?.scrollLeft ?? 0;
+      const boardTop = root.querySelector(".board")?.scrollTop ?? 0;
       const drawerScroll = root.querySelector(".drawer")?.scrollTop ?? 0;
-      const locale = currentLocale();
-      root.replaceChildren(
-        boardView({ snapshot, w: words(locale), locale, now: Date.now(), state, act, picker: web.kfbPicker })
+      shell.boardHost.replaceChildren(
+        boardView({
+          snapshot,
+          w: words(locale),
+          locale,
+          now,
+          state,
+          act,
+          picker: web.kfbPicker,
+          ...here ? { agentsOf: here } : {}
+        })
       );
       root.querySelectorAll(".col-body").forEach((el, i) => el.scrollTop = scroll[i] ?? 0);
       const board = root.querySelector(".board");
-      if (board) board.scrollLeft = boardScroll;
+      if (board) {
+        board.scrollLeft = boardScroll;
+        board.scrollTop = boardTop;
+      }
       const drawerEl = root.querySelector(".drawer");
       if (drawerEl) drawerEl.scrollTop = drawerScroll;
     }
     function load(fresh) {
-      loading ??= fetchBoard(file, state.range, fresh).then((reply) => {
+      if (retired.signal.aborted) return Promise.resolve();
+      const wanted = file.botId + "|" + state.range;
+      if (loading && loadingFor === wanted) return loading;
+      loadingFor = wanted;
+      if (fresh) drawn = "";
+      const read = fetchBoard(file, state.range, fresh).then((reply) => {
+        if (retired.signal.aborted || loadingFor !== wanted) return;
         rev = reply.rev;
         snapshot = reply.snapshot;
         render();
       }).catch((error) => {
+        if (loadingFor !== wanted) return;
         const text = error instanceof Error ? error.message : String(error);
         if (snapshot) tell(text);
-        else failure(text, () => void load(true));
-      }).finally(() => loading = null);
-      return loading;
+        else failure(text, () => void load(true), shell.boardHost);
+      }).finally(() => {
+        if (loading === read) loading = null;
+      });
+      loading = read;
+      return read;
     }
-    message(words(currentLocale()).loading);
+    message(words(currentLocale()).loading, shell.boardHost);
     orca.plugin.on("board.changed", (push) => {
-      if (push.botId === file.botId && push.rev !== rev && !document.hidden) void load(false);
+      if (push.demo && !file.demo) return hideLive(currentLocale());
+      if (view === "board" && push.botId === file.botId && push.rev !== rev && !document.hidden) void load(false);
     });
     orca.document?.onDidChange(() => {
+      if (file.demo || retired.signal.aborted) return;
       void readFile().then(
         (next) => {
+          if (next.demo && !file.demo) return hideLive(currentLocale());
           if (next.botId === file.botId) return;
           file = next;
           snapshot = null;
           rev = "";
+          drawn = "";
           void load(true);
         },
         () => void 0
       );
     });
     document.addEventListener("visibilitychange", () => {
+      if (retired.signal.aborted) return;
+      if (!document.hidden && !file.demo) {
+        root.hidden = true;
+        void checkMode().finally(() => {
+          root.hidden = false;
+        });
+      }
       void orca.plugin.request("board.visibility", { ...targetOf(file), visible: !document.hidden }).catch(() => void 0);
-      if (!document.hidden) void load(false);
+      if (!document.hidden && view === "board") void load(false);
     });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && state.selected) act.close();
     });
-    setInterval(render, 3e4);
-    await load(false);
+    const timer = setInterval(render, 3e4);
+    retired.signal.addEventListener("abort", () => {
+      clearInterval(timer);
+      agents.stop();
+      snapshot = null;
+      state.selected = null;
+      selection++;
+    });
+    shell.setView(view);
+    const first = view === "board" ? load(false) : null;
+    agents.start();
+    await first;
   }
   void start().catch((error) => failure(String(error)));
 })();

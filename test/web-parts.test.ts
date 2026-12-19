@@ -41,3 +41,43 @@ describe('small parts', () => {
     expect(wrap('abcdef', 4)).toBe('abcd\nef')
   })
 })
+
+describe('the foundations of the 0.4 page', () => {
+  it('runs at most four `orca` at once and keeps the order', async () => {
+    const { memo, MAX_CONCURRENT } = await import('../src/worker/read-bot')
+    let active = 0
+    let peak = 0
+    const run = async () => {
+      active++
+      peak = Math.max(peak, active)
+      await new Promise((r) => setTimeout(r, 5))
+      active--
+      return {}
+    }
+    const read = memo(run)
+    await Promise.all(Array.from({ length: 20 }, (_, i) => read(['bot', 'list', `--n=${i}`], 0)))
+    expect(MAX_CONCURRENT).toBe(4)
+    expect(peak).toBe(4)
+  })
+
+  it('keeps a question that has decisions or a gist but no text, with its event id and image count', async () => {
+    const { question } = await import('../src/core/normalize')
+    const decisions = [{ question: 'Which?', replies: [{ label: 'A' }, { label: 'B', recommended: true }] }]
+    expect(question({ eventId: 'e1', text: '', decisions, images: [{}, {}] })).toEqual({
+      eventId: 'e1',
+      images: 2,
+      text: '',
+      decisions: [{ question: 'Which?', replies: [{ label: 'A' }, { label: 'B', recommended: true }] }],
+    })
+    expect(question({ text: '', gist: 'Short', decisions: [] })).toMatchObject({ eventId: null, gist: 'Short' })
+    expect(question({ text: '', decisions: [] })).toBeNull()
+    expect(question(null)).toBeNull()
+  })
+
+  it('reads the version and the last event id of an item', async () => {
+    const { task } = await import('../src/core/normalize')
+    const t = task({ number: 4, uid: 'u4', title: 'T', status: 'needs_you', version: 7, lastEventId: 'ev_9' })
+    expect([t.version, t.lastEventId]).toEqual([7, 'ev_9'])
+    expect(task({ number: 5, title: 'T', status: 'planned' })).toMatchObject({ version: 0, lastEventId: null })
+  })
+})

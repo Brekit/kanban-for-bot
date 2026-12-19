@@ -15,6 +15,8 @@ export interface ServerConfig {
   label: string
   hosts: string[]
   allowPublic: boolean
+  liveSeconds?: number
+  activityText?: boolean
 }
 export interface ServerState {
   port: number
@@ -66,12 +68,21 @@ export async function serve(dir: string, version: string, instance: string, page
   const handle = handler({
     page,
     instance,
+    version,
     port: () => port,
     key: () => readKey(dir),
     config: () => config() ?? first,
     data,
+    log,
   })
-  server.on('request', (request, response) => void handle(request, response))
+  // Whatever a handler throws ends that one request, never the process.
+  server.on('request', (request, response) => {
+    handle(request, response).catch((error: unknown) => {
+      log(`http: a request failed: ${error instanceof Error ? error.message : String(error)}`)
+      if (!response.headersSent) response.writeHead(500).end()
+      else response.destroy()
+    })
+  })
   for (let i = 0; ; i++) {
     const candidate = first.port + i
     try {

@@ -1,5 +1,6 @@
 // The details drawer: a task with its sub-issues (workers), or one worker with a link back to its
 // parent task, as Linear shows a sub-issue.
+import { agentNow } from './agent-now'
 import { blockers, progress } from '../src/core/board'
 import { statusWord, workerStateWord } from '../src/core/labels'
 import type { Task, Worker } from '../src/core/model'
@@ -48,6 +49,7 @@ function taskView(task: Task, ctx: Ctx) {
     ),
     list.length ? section(ctx.w.blocked, blockerList(list, ctx, 20)) : null,
     task.status === 'needs_you' ? section(ctx.w.question, questionBox(task, ctx, true)) : null,
+    agentNow(task.number, ctx),
     para(task.description),
     task.doneMeans ? section(ctx.w.doneMeans, para(task.doneMeans)) : null,
     task.closeNote ? section(statusWord(ctx.w, task.status), para(task.closeNote)) : null,

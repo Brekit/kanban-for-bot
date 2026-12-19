@@ -2,27 +2,36 @@
 // one inline script, no network, no browser storage, no workers. State lives in the worker and in
 // the plugin's own storage through `orca.storage`.
 import { parseBoardFile, type BoardFile } from '../src/core/boardfile'
-import { words } from '../src/core/labels'
+import { DEMO_BOT } from '../src/core/demo'
+import { runsInWindow, words } from '../src/core/labels'
 import type { ClosedRange, Snapshot, Task } from '../src/core/model'
+import type { OverviewBot } from '../src/core/overview'
 import type { BoardReply } from '../src/protocol'
+import { agentsPage } from './agents-page'
 import { boardView } from './board-view'
 import type { Ctx, ViewState } from './context'
 import { h } from './dom'
+import { hideLive, retired } from './demo-change'
+import { createShell, type View } from './shell'
 
 /** Set by the web page (web-shim.ts); absent inside Orca. */
-const web = globalThis as { kfbPicker?: () => HTMLElement }
+const web = globalThis as {
+  kfbPicker?: () => HTMLElement
+  /** The web page only: chooses which bot the one-bot board shows. */
+  kfbSelectBot?: (id: string) => void
+}
 const root = document.getElementById('app') ?? document.body.appendChild(h('div', { id: 'app' }))
 // Read on every render: Orca's frame shell learns the locale from its `hello`, after this module runs.
 const currentLocale = () => (typeof orca !== 'undefined' && orca.locale) || navigator.language || 'en'
 
-function message(text: string) {
-  root.replaceChildren(h('div.message', { role: 'status' }, h('p', null, text)))
+function message(text: string, into: HTMLElement = root) {
+  into.replaceChildren(h('div.message', { role: 'status' }, h('p', null, text)))
 }
 
 /** The tab's error state: what failed and what to do, never an empty board. */
-function failure(text: string, retry?: () => void) {
+function failure(text: string, retry?: () => void, into: HTMLElement = root) {
   const w = words(currentLocale())
-  root.replaceChildren(
+  into.replaceChildren(
     h(
       'div.message.failure',
       { role: 'alert' },
@@ -34,7 +43,14 @@ function failure(text: string, retry?: () => void) {
   )
 }
 
+/** A page opened without a valid key says so in one sentence: nothing here can be retried. */
+function noKey(into: HTMLElement = root) {
+  into.replaceChildren(h('div.message.failure', { role: 'alert' }, h('p', null, words(currentLocale()).noKeyPage)))
+}
+
 async function readFile(): Promise<BoardFile> {
+  if (!web.kfbPicker && (await orca.plugin.request('board.mode', {}))?.demo)
+    return { bot: DEMO_BOT.name, botId: DEMO_BOT.id, demo: true }
   const api = orca.document
   if (!api) throw Error('This view needs a board file.')
   const doc = await api.get()
@@ -54,7 +70,10 @@ async function fetchBoard(
 ): Promise<{ rev: string; snapshot: Snapshot }> {
   const target = targetOf(file)
   const reply: BoardReply = await orca.plugin.request('board.get', { ...target, range, fresh }, { timeoutMs: 120_000 })
-  if ('snapshot' in reply) return reply
+  if ('snapshot' in reply) {
+    if (reply.demo && !file.demo) hideLive(currentLocale())
+    return reply
+  }
   const parts: string[] = []
   for (let index = 0; index < reply.chunks; index++)
     parts.push((await orca.plugin.request('board.chunk', { rev: reply.rev, index })).data)
@@ -90,25 +109,78 @@ async function start() {
   try {
     file = await readFile()
   } catch (error) {
+    if ((error as { kind?: string } | null)?.kind === 'key') return noKey()
     // On the web page the cause is usually passing (Orca or the server was down): offer a retry.
     const retry = web.kfbPicker ? () => location.reload() : undefined
     return failure(String(error instanceof Error ? error.message : error), retry)
   }
-  const stateKey = 'view:' + file.botId
+  if (retired.signal.aborted) return
+  let stateKey = 'view:' + file.botId
   const state = file.demo && file.view ? viewOf(file.view, true) : await loadState(stateKey)
   let snapshot: Snapshot | null = null
   let rev = ''
   let loading: Promise<void> | null = null
+  /** Which bot and range the read in flight is for: another one is not waited for. */
+  let loadingFor = ''
+  /** What the Board on screen was drawn from; the same picture is not drawn again. */
+  let drawn = ''
+  let view: View = web.kfbPicker ? 'agents' : 'board'
+  async function checkMode() {
+    if (file.demo || retired.signal.aborted) return
+    const mode = await orca.plugin.request('board.mode', {}).catch(() => null)
+    if (mode?.demo) hideLive(currentLocale())
+  }
+  const shell = createShell(root, () => words(currentLocale()), {
+    view: (v) => void setView(v),
+    refresh: () => {
+      void checkMode()
+      if (view === 'board') act.refresh()
+      agents.refresh()
+    },
+  })
+  const savedView = await Promise.resolve(orca.storage.get('view-mode')).catch(() => null)
+  if (savedView === 'agents' || savedView === 'board') view = savedView
+  async function setView(next: View) {
+    view = next
+    shell.setView(view)
+    void Promise.resolve(orca.storage.set('view-mode', view)).catch(() => undefined)
+    if (view === 'agents') agents.start()
+    else {
+      // Whatever was shown last is drawn at once, and the board is asked again: it may have
+      // changed while the Agents view was on screen.
+      render()
+      void load(false)
+    }
+  }
 
   const save = () => {
     const { filter, range, expanded } = state
     void Promise.resolve(orca.storage.set(stateKey, { filter, range, expanded })).catch(() => undefined)
   }
   const tell = (text: string) => {
+    if (retired.signal.aborted) return
     const toast = h('div.toast', { role: 'status' }, text)
     document.body.appendChild(toast)
     setTimeout(() => toast.remove(), 3500)
   }
+  // The window is a Mac thing: the button shows where the plugin says so, never in the window itself or on the read door's page.
+  void Promise.resolve(orca.plugin.request('float.state', {})).then(
+    (state) => {
+      if (state?.mac && !runsInWindow() && !file.demo)
+        shell.setFloat(
+          () => {
+            if (view === 'board' && (!snapshot || snapshot.bot.id !== file.botId))
+              return tell(words(currentLocale()).missingBot)
+            const selected = view === 'board' && snapshot ? { botId: snapshot.bot.id, hostKey: snapshot.bot.hostKey } : {}
+            void Promise.resolve(orca.plugin.request('float.open', selected)).then(
+              (reply) => tell(reply.text),
+              (error: unknown) => tell(String(error instanceof Error ? error.message : error)),
+            )
+          },
+        )
+    },
+    () => undefined,
+  )
   const act: Ctx['act'] = {
     select: (number, worker) => {
       state.selected = { number, ...(worker ? { worker } : {}) }
@@ -153,66 +225,159 @@ async function start() {
     },
   }
 
+  let selection = 0
+  const agents = agentsPage({
+    shell,
+    locale: currentLocale,
+    demo: !!file.demo,
+    onBoard: () => view === 'board',
+    tell,
+    changed: () => render(),
+    ...(web.kfbSelectBot
+      ? {
+          showBoard: (bot: OverviewBot) => {
+            const attempt = ++selection
+            web.kfbSelectBot?.(bot.id)
+            void readFile().then(
+              async (next) => {
+                // The chosen bot's own view: its filter, its open item, its storage key.
+                const key = 'view:' + next.botId
+                const nextState = next.demo && next.view ? viewOf(next.view, true) : await loadState(key)
+                if (attempt !== selection) return
+                file = next
+                stateKey = key
+                Object.assign(state, nextState)
+                snapshot = null
+                rev = ''
+                drawn = ''
+                message(words(currentLocale()).loading, shell.boardHost)
+                void load(true)
+                void setView('board')
+              },
+              (e: unknown) => attempt === selection && tell(String(e)),
+            )
+          },
+        }
+      : {}),
+  })
+
   function render() {
-    if (!snapshot) return
+    if (retired.signal.aborted || !snapshot || view !== 'board') return
+    const locale = currentLocale()
+    const now = Date.now()
+    const here = agents.latest()?.bots.find((b) => b.id === snapshot!.bot.id)
+    // Drawn again when the picture, the owner's choices, the agents of this bot or the minute changed.
+    const sig = JSON.stringify([
+      rev,
+      state,
+      here,
+      Math.floor(now / 60_000),
+      Math.floor(snapshot.fetchedAt / 60_000),
+      locale,
+    ])
+    if (sig === drawn && shell.boardHost.querySelector('.board')) return
+    drawn = sig
     const scroll = Array.from(root.querySelectorAll<HTMLElement>('.col-body'), (el) => el.scrollTop)
     const boardScroll = root.querySelector<HTMLElement>('.board')?.scrollLeft ?? 0
+    const boardTop = root.querySelector<HTMLElement>('.board')?.scrollTop ?? 0
     const drawerScroll = root.querySelector<HTMLElement>('.drawer')?.scrollTop ?? 0
-    const locale = currentLocale()
-    root.replaceChildren(
-      boardView({ snapshot, w: words(locale), locale, now: Date.now(), state, act, picker: web.kfbPicker }),
+    shell.boardHost.replaceChildren(
+      boardView({
+        snapshot,
+        w: words(locale),
+        locale,
+        now,
+        state,
+        act,
+        picker: web.kfbPicker,
+        ...(here ? { agentsOf: here } : {}),
+      }),
     )
     root.querySelectorAll<HTMLElement>('.col-body').forEach((el, i) => (el.scrollTop = scroll[i] ?? 0))
     const board = root.querySelector<HTMLElement>('.board')
-    if (board) board.scrollLeft = boardScroll
+    if (board) {
+      board.scrollLeft = boardScroll
+      board.scrollTop = boardTop
+    }
     const drawerEl = root.querySelector<HTMLElement>('.drawer')
     if (drawerEl) drawerEl.scrollTop = drawerScroll
   }
 
   function load(fresh: boolean): Promise<void> {
-    loading ??= fetchBoard(file, state.range, fresh)
+    if (retired.signal.aborted) return Promise.resolve()
+    const wanted = file.botId + '|' + state.range
+    if (loading && loadingFor === wanted) return loading
+    loadingFor = wanted
+    if (fresh) drawn = ''
+    const read: Promise<void> = fetchBoard(file, state.range, fresh)
       .then((reply) => {
+        if (retired.signal.aborted || loadingFor !== wanted) return
         rev = reply.rev
         snapshot = reply.snapshot
         render()
       })
       .catch((error: unknown) => {
+        if (loadingFor !== wanted) return
         const text = error instanceof Error ? error.message : String(error)
         if (snapshot) tell(text)
-        else failure(text, () => void load(true))
+        else failure(text, () => void load(true), shell.boardHost)
       })
-      .finally(() => (loading = null))
-    return loading
+      .finally(() => {
+        if (loading === read) loading = null
+      })
+    loading = read
+    return read
   }
 
-  message(words(currentLocale()).loading)
+  message(words(currentLocale()).loading, shell.boardHost)
   orca.plugin.on('board.changed', (push) => {
-    if (push.botId === file.botId && push.rev !== rev && !document.hidden) void load(false)
+    if (push.demo && !file.demo) return hideLive(currentLocale())
+    if (view === 'board' && push.botId === file.botId && push.rev !== rev && !document.hidden) void load(false)
   })
   orca.document?.onDidChange(() => {
+    if (file.demo || retired.signal.aborted) return
     void readFile().then(
       (next) => {
+        if (next.demo && !file.demo) return hideLive(currentLocale())
         if (next.botId === file.botId) return
         file = next
         snapshot = null
         rev = ''
+        drawn = ''
         void load(true)
       },
       () => undefined,
     )
   })
   document.addEventListener('visibilitychange', () => {
+    if (retired.signal.aborted) return
+    if (!document.hidden && !file.demo) {
+      root.hidden = true
+      void checkMode().finally(() => { root.hidden = false })
+    }
     void orca.plugin
       .request('board.visibility', { ...targetOf(file), visible: !document.hidden })
       .catch(() => undefined)
-    if (!document.hidden) void load(false)
+    // The Agents view does not read a board.
+    if (!document.hidden && view === 'board') void load(false)
   })
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.selected) act.close()
   })
-  setInterval(render, 30_000)
+  const timer = setInterval(render, 30_000)
+  retired.signal.addEventListener('abort', () => {
+    clearInterval(timer)
+    agents.stop()
+    snapshot = null
+    state.selected = null
+    selection++
+  })
+  shell.setView(view)
   // Not `fresh`: the worker answers from a board it read moments ago and refreshes behind it.
-  await load(false)
+  const first = view === 'board' ? load(false) : null
+  // The overview is asked whichever view is on screen: the count, the Live line and "Agent now" stay true.
+  agents.start()
+  await first
 }
 
 void start().catch((error: unknown) => failure(String(error)))

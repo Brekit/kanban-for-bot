@@ -2,6 +2,18 @@
 
 Kanban for Bot (called Bot Task Board before its first public release) is a fork of [Bot Kanban Board](https://github.com/guilatrova/bot-kanban-board) 0.15.3 by Guilherme Latrova. Versions below are this fork's own.
 
+## 0.4.0
+
+- **Agents** brings together questions, chats and active workers across local and paired bots. Running workers take priority. Quiet, idle and finished work have separate labels. The page marks stale or incomplete data, including the **Needs you** count.
+- **Board** shows one bot at a time. Bots with the same name on different computers have computer labels when available. A board passed to the floating window stays selected after Reload.
+- **Kanban** now tries Orca’s built-in browser in a local workspace. In paired workspaces, or with no workspace in front, it tries the plugin tab. Choose a different default in **Open the web board in**. System browser links and the network server remain read-only.
+- **Answers** are optional and off by default. Enable choices first and free text separately. Review the bot, computer and task and confirm each message. Sending leaves the task status unchanged. The plugin checks the current question, prevents duplicate answers and records delivery outcomes across reloads. **Block answers** revokes access on current pages and unused tickets.
+- If the focused workspace is unavailable, Kanban and Needs you ask you to reconnect or select a workspace. A shared receipt shows that the question was answered. It cannot confirm a message that another page tried to send.
+- **Demo data** clears the previous live view once a connected page receives the change. Open a new session to return to live data. Close old and disconnected pages before sharing your screen.
+- **Kanban Float** is an optional companion for Apple silicon Macs with macOS 13 or later. The [Swift 6 source archive](https://github.com/Brekit/kanban-for-bot/releases/download/v0.4.0/KanbanFloat-86d1436-source.zip) is a separate release asset. Thanks to lokkendy for the [original floating-window prototype in PR #1](https://github.com/Brekit/kanban-for-bot/pull/1).
+- Fixed browser tab handling, stale server cleanup and CLI discovery. Public network pages omit agent activity text. Task details still require a trusted network.
+- The plugin ID, worker execution level and requested capabilities are unchanged. Orca may ask for approval because this release adds commands.
+
 ## 0.3.1
 
 - **Fixed: the web board opened but could not be loaded** on a desktop Orca host, with "Cannot find the orca command line tool (looked in orca)". The bare command name `orca` was taken for a file path. The button now finds the full path on the bot's computer — from the terminal's `ORCA_CLI_COMMAND`, else by name on `PATH`, in `ORCA_CLI_BIN_DIR` and in the usual install places — and writes that into the server's `config.json`.

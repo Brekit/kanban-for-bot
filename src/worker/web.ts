@@ -9,8 +9,9 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, posix } from 'node:path'
 import { promisify } from 'node:util'
 import { gzipSync } from 'node:zlib'
-import { homeRowOf, obj } from '../core/normalize'
-import { environmentEndpoint, findReply, type EnsureReply, type EnsureRequest } from '../core/web'
+import { homeRowOf } from '../core/agents'
+import { obj } from '../core/parse'
+import { environmentEndpoint, findReply, liveSeconds, type EnsureReply, type EnsureRequest } from '../core/web'
 import { proofOf } from '../server/http'
 import { orcaPath, type Runner } from './cli'
 import type { FoundBot } from './discovery'
@@ -29,6 +30,8 @@ export interface WebOptions {
   orcaConfigured: () => string
   port: () => number
   allowPublic: () => boolean
+  liveSeconds?: () => number
+  activityText?: () => boolean
   /** The built server, read once. */
   bundle?: () => Promise<Buffer>
   /** Overridden in tests. */
@@ -101,12 +104,9 @@ export function webBoard(o: WebOptions) {
         await o.run([
           'terminal',
           'create',
-          '--worktree',
-          workspaceId,
-          '--title',
-          'Kanban for Bot setup',
-          '--command',
-          command,
+          `--worktree=${workspaceId}`,
+          '--title=Kanban for Bot setup',
+          `--command=${command}`,
           ...at,
         ]),
       ).terminal,
@@ -121,9 +121,7 @@ export function webBoard(o: WebOptions) {
         )
       const until = Date.now() + (o.replyTimeoutMs ?? 45_000)
       for (;;) {
-        const shown = obj(
-          obj(await o.run(['terminal', 'read', '--terminal', handle, '--limit', '500', ...at])).terminal,
-        )
+        const shown = obj(obj(await o.run(['terminal', 'read', `--terminal=${handle}`, '--limit=500', ...at])).terminal)
         const lines = Array.isArray(shown.tail) ? shown.tail.map(String) : []
         const reply = findReply(lines.join('\n'))
         if (reply !== null) return Buffer.from(reply, 'base64').toString('utf8')
@@ -135,7 +133,7 @@ export function webBoard(o: WebOptions) {
       }
     } finally {
       await o
-        .run(['terminal', 'close', '--terminal', handle, ...at])
+        .run(['terminal', 'close', `--terminal=${handle}`, ...at])
         .catch((error: unknown) => o.log(`web: closing the setup terminal failed: ${reason(error)}`))
     }
   }
@@ -211,7 +209,10 @@ export function webBoard(o: WebOptions) {
   async function endpointHost(found: FoundBot): Promise<string | null> {
     if (found.host.key === 'local') return null
     try {
-      return environmentEndpoint(await o.read(['environment', 'list'], 30_000), found.host.args[1] ?? '')
+      return environmentEndpoint(
+        await o.read(['environment', 'list'], 30_000),
+        (found.host.args[0] ?? '').replace(/^--environment=/, ''),
+      )
     } catch (error) {
       o.log(`web: orca environment list failed: ${reason(error)}`)
       return null
@@ -243,6 +244,8 @@ export function webBoard(o: WebOptions) {
       label: found.host.label,
       hosts: endpoint ? [endpoint] : [],
       allowPublic: o.allowPublic(),
+      liveSeconds: liveSeconds(o.liveSeconds?.()),
+      activityText: o.activityText?.() ?? true,
       publicKey: pair.publicKey.toString('base64'),
       ...(file ? { file } : {}),
     })

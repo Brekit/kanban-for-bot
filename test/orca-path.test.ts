@@ -9,6 +9,7 @@ import { boardData } from '../src/server/data'
 import { ensure } from '../src/server/ensure'
 import { CliError } from '../src/worker/cli'
 import * as f from './fixtures'
+import { freePort } from './free-port'
 
 const { publicKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -29,7 +30,7 @@ describe.skipIf(process.platform === 'win32')('finding orca on the computer the 
   let root = ''
   let home = ''
   let dir = ''
-  let port = 47760
+  let port = 0
   const at = (...parts: string[]) => join(root, ...parts)
 
   async function cli(path: string, body = answering) {
@@ -70,11 +71,12 @@ describe.skipIf(process.platform === 'win32')('finding orca on the computer the 
   beforeAll(async () => {
     root = await mkdtemp(join(tmpdir(), 'kfb orca '))
     home = at('home')
+    port = await freePort()
   })
   afterEach(async () => {
     await press(terminal(), 'v1', 'stop')
     for (const name of ['path', 'bindir', 'elsewhere', 'data']) await rm(at(name), { recursive: true, force: true })
-    port += 10
+    port = await freePort()
   })
   afterAll(() => rm(root, { recursive: true, force: true }))
 
@@ -102,7 +104,7 @@ describe.skipIf(process.platform === 'win32')('finding orca on the computer the 
       expect(await written()).toBe(at(expected))
       expect(await bots(served(reply).port)).toEqual({
         status: 200,
-        body: { bots: [{ id: f.BOT_ID, name: 'Nova' }] },
+        body: { bots: [{ id: f.BOT_ID, name: 'Nova' }], version: expect.any(String) },
       })
     },
     30_000,
@@ -147,16 +149,16 @@ describe.skipIf(process.platform === 'win32')('finding orca on the computer the 
     expect(page.body.error).not.toMatch(/did not answer|plugin settings|\.\)/)
   }, 60_000)
 
-  it('quotes why a working CLI got no answer, with one period', async () => {
+  it('says in fixed words that a working CLI got no answer, and keeps the reason in the log', async () => {
     const run = () => Promise.reject(new CliError('Orca is not running.', 'orca bot list'))
+    const logs: string[] = []
     await expect(
       boardData(
         run,
         () => 'Studio',
-        () => undefined,
+        (l) => logs.push(l),
       ).bots(),
-    ).rejects.toThrow(
-      'Orca on Studio did not answer (Orca is not running). Check that Orca is running there, then refresh.',
-    )
+    ).rejects.toThrow('Orca on Studio did not answer. Check that Orca is running there, then refresh.')
+    expect(logs.join('\n')).toContain('Orca is not running.')
   })
 })
