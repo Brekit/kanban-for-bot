@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key><string>KanbanFloat</string>
+    <key>CFBundleIdentifier</key><string>dev.kanbanforbot.float</string>
+    <key>CFBundleName</key><string>Kanban Float</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleURLTypes</key>
+    <array><dict>
+        <key>CFBundleURLName</key><string>Kanban Float</string>
+        <key>CFBundleURLSchemes</key><array><string>kanbanfloat</string></array>
+    </dict></array>
+</dict>
+</plist>
